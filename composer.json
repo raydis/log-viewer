@@ -1,10 +1,10 @@
 {
-    "name": "raytech/raytech-log-viewer",
+    "name": "raydis/raydis-log-viewer",
     "description": "Ready-to-use modern log viewer plugin for all Laravel and server logs with theme customization, live AJAX refresh, instant search, and zero database setup.",
-    "homepage": "https://github.com/raytech-us/log-viewer",
+    "homepage": "https://github.com/raydis/log-viewer",
     "support": {
-        "issues": "https://github.com/raytech-us/log-viewer/issues",
-        "source": "https://github.com/raytech-us/log-viewer"
+        "issues": "https://github.com/raydis/log-viewer/issues",
+        "source": "https://github.com/raydis/log-viewer"
     },
     "type": "library",
     "license": "MIT",
@@ -44,11 +44,11 @@
         "xampp",
         "dev-tools",
         "developer-tools",
-        "raytech"
+        "raydis"
     ],
     "authors": [
         {
-            "name": "RayTech Digital Solutions",
+            "name": "Raydis Technologies",
             "email": "raydis.tech@gmail.com"
         }
     ],
@@ -59,9 +59,12 @@
         "illuminate/routing": ">=8.0",
         "illuminate/view": ">=8.0"
     },
+    "replace": {
+        "raydis/log-viewer": "self.version"
+    },
     "autoload": {
         "psr-4": {
-            "Raytech\\LogViewer\\": "src/"
+            "Raydis\\LogViewer\\": "src/"
         }
     },
     "extra": {
@@ -70,10 +73,11 @@
         },
         "laravel": {
             "providers": [
-                "Raytech\\LogViewer\\RaytechLogViewerServiceProvider"
+                "Raydis\\LogViewer\\RaydisLogViewerServiceProvider"
             ],
             "aliases": {
-                "RaytechLogViewer": "Raytech\\LogViewer\\Facades\\RaytechLogViewer"
+                "RaydisLogViewer": "Raydis\\LogViewer\\Facades\\RaydisLogViewer",
+                "RaytechLogViewer": "Raydis\\LogViewer\\Facades\\RaydisLogViewer"
             }
         }
     },

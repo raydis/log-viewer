@@ -1,6 +1,6 @@
 <?php
 
-namespace Raytech\LogViewer\Services;
+namespace Raydis\LogViewer\Services;
 
 class AssetCompiler
 {
@@ -13,10 +13,10 @@ class AssetCompiler
     public static function compile(?string $basePath = null): array
     {
         $base = $basePath ?: dirname(__DIR__, 2);
-        $cssSrc = $base . '/public/css/raytech-log-viewer.css';
-        $cssDst = $base . '/public/css/raytech-log-viewer.min.css';
-        $jsSrc = $base . '/public/js/raytech-log-viewer.js';
-        $jsDst = $base . '/public/js/raytech-log-viewer.min.js';
+        $cssSrc = $base . '/public/css/raydis-log-viewer.css';
+        $cssDst = $base . '/public/css/raydis-log-viewer.min.css';
+        $jsSrc = $base . '/public/js/raydis-log-viewer.js';
+        $jsDst = $base . '/public/js/raydis-log-viewer.min.js';
 
         $results = [];
 
@@ -100,7 +100,7 @@ class AssetCompiler
         $minCode = static::safeMinifyJs($code);
 
         // 2. Dynamic multi-byte XOR cipher encryption with randomized key
-        $keySeed = 'RayTech_LogViewer_' . dechex(crc32($minCode)) . '_2026';
+        $keySeed = 'Raydis_LogViewer_' . dechex(crc32($minCode)) . '_2026';
         $keyLen = strlen($keySeed);
         $cipherHex = '';
         $codeLen = strlen($minCode);
@@ -126,7 +126,7 @@ class AssetCompiler
 
         // 5. Construct self-contained obfuscated decryptor and executor
         // The loader decrypts the bytecode in ~1ms and executes it in strict mode via new Function.
-        $loader = "(function(){'use strict';var {$varKey}={$encodedKey};var {$varPayload}='{$cipherHex}';var {$varDecrypt}=function(_0xa,_0xb){var _0xc='',_0xd=_0xb['length'];for(var _0xe=0x0;_0xe<_0xa['length'];_0xe+=0x2){var _0xf=parseInt(_0xa['substr'](_0xe,0x2),0x10);_0xc+=String['fromCharCode'](_0xf^_0xb['charCodeAt']((_0xe/0x2)%_0xd));}return _0xc;};var {$varSelfCheck}=function(){try{var _0x1={$varDecrypt}({$varPayload},{$varKey});(new Function(_0x1))();}catch(_0x2){if(window['console']&&window['console']['error']){window['console']['error']('[RayTech Log Viewer] Asset execution failed:',_0x2);}}};{$varSelfCheck}();})();";
+        $loader = "(function(){'use strict';var {$varKey}={$encodedKey};var {$varPayload}='{$cipherHex}';var {$varDecrypt}=function(_0xa,_0xb){var _0xc='',_0xd=_0xb['length'];for(var _0xe=0x0;_0xe<_0xa['length'];_0xe+=0x2){var _0xf=parseInt(_0xa['substr'](_0xe,0x2),0x10);_0xc+=String['fromCharCode'](_0xf^_0xb['charCodeAt']((_0xe/0x2)%_0xd));}return _0xc;};var {$varSelfCheck}=function(){try{var _0x1={$varDecrypt}({$varPayload},{$varKey});(new Function(_0x1))();}catch(_0x2){if(window['console']&&window['console']['error']){window['console']['error']('[Raydis Log Viewer] Asset execution failed:',_0x2);}}};{$varSelfCheck}();})();";
 
         return $loader;
     }

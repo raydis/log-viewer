@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $selectedFile ? $selectedFile['name'] . ' | ' : '' }}{{ $themeConfig['title'] ?? 'RayTech Log Viewer' }}</title>
+    <title>{{ $selectedFile ? $selectedFile['name'] . ' | ' : '' }}{{ $themeConfig['title'] ?? 'Raydis Log Viewer' }}</title>
 
     <!-- Browser Tab Favicon / Logo -->
     @if(!empty($logoUrl))
@@ -26,17 +26,21 @@
     @endif
 
     @php
-        $routeNamePrefix = config('raytech-log-viewer.route.name', 'log-viewer.');
-        $cssUrl = (function_exists('public_path') && file_exists(public_path('vendor/raytech-log-viewer/css/raytech-log-viewer.min.css')))
-            ? asset('vendor/raytech-log-viewer/css/raytech-log-viewer.min.css')
-            : route($routeNamePrefix . 'asset', ['file' => 'css/raytech-log-viewer.min.css']);
+        $routeNamePrefix = config('raydis-log-viewer.route.name', config('raytech-log-viewer.route.name', 'log-viewer.'));
+        $cssUrl = (function_exists('public_path') && file_exists(public_path('css/raydis-log-viewer.min.css')))
+            ? asset('css/raydis-log-viewer.min.css')
+            : ((function_exists('public_path') && file_exists(public_path('vendor/raydis-log-viewer/css/raydis-log-viewer.min.css')))
+                ? asset('vendor/raydis-log-viewer/css/raydis-log-viewer.min.css')
+                : route($routeNamePrefix . 'asset', ['file' => 'css/raydis-log-viewer.min.css']));
 
-        $jsUrl = (function_exists('public_path') && file_exists(public_path('vendor/raytech-log-viewer/js/raytech-log-viewer.min.js')))
-            ? asset('vendor/raytech-log-viewer/js/raytech-log-viewer.min.js')
-            : route($routeNamePrefix . 'asset', ['file' => 'js/raytech-log-viewer.min.js']);
+        $jsUrl = (function_exists('public_path') && file_exists(public_path('js/raydis-log-viewer.min.js')))
+            ? asset('js/raydis-log-viewer.min.js')
+            : ((function_exists('public_path') && file_exists(public_path('vendor/raydis-log-viewer/js/raydis-log-viewer.min.js')))
+                ? asset('vendor/raydis-log-viewer/js/raydis-log-viewer.min.js')
+                : route($routeNamePrefix . 'asset', ['file' => 'js/raydis-log-viewer.min.js']));
     @endphp
 
-    <!-- RayTech Log Viewer Stylesheet -->
+    <!-- Raydis Log Viewer Stylesheet -->
     <link rel="stylesheet" href="{{ $cssUrl }}?v={{ $version ?? '1.0.0' }}">
 
     @if(!empty($themeConfig['primary_color']) && $themeConfig['primary_color'] !== '#1f6feb')
@@ -62,13 +66,13 @@
             <button type="button" class="btn-compact" id="btnToggleSidebar" title="Toggle File Explorer (Ctrl+B)">
                 <i class="fa fa-bars"></i>
             </button>
-            <a href="{{ route($indexRoute) }}" class="brand-title" title="{{ $themeConfig['brand_name'] ?? 'RayTech Log Viewer' }}">
+            <a href="{{ route($indexRoute) }}" class="brand-title" title="{{ $themeConfig['brand_name'] ?? 'Raydis Log Viewer' }}">
                 @if(!empty($logoUrl))
-                    <img src="{{ $logoUrl }}" alt="{{ $themeConfig['brand_name'] ?? 'RayTech' }}" class="brand-logo-img">
+                    <img src="{{ $logoUrl }}" alt="{{ $themeConfig['brand_name'] ?? 'Raydis' }}" class="brand-logo-img">
                 @else
                     <span class="pulse-dot"></span>
                 @endif
-                <span>{{ $themeConfig['brand_name'] ?? 'RayTech' }} Log Viewer</span>
+                <span>{{ $themeConfig['brand_name'] ?? 'Raydis' }} Log Viewer</span>
             </a>
             @if($themeConfig['show_back_button'] ?? true)
                 <a href="{{ url($themeConfig['back_url'] ?? '/') }}" class="btn-compact" style="font-size: 11px;" title="Return to Main Application">
@@ -317,7 +321,7 @@
 
             <div class="sidebar-footer">
                 <span><i class="fa fa-hdd"></i> {{ count($allFiles) }} Log Files ({{ $totalSizeFormatted ?? '0 B' }})</span>
-                <span class="version-tag" title="RayTech Log Viewer Version">v{{ $version ?? '1.0.0' }}</span>
+                <span class="version-tag" title="Raydis Log Viewer Version">v{{ $version ?? '1.0.0' }}</span>
             </div>
         </aside>
 
@@ -518,9 +522,9 @@
         </div>
     </div>
 
-    <!-- RayTech Log Viewer Configuration & Scripts -->
+    <!-- Raydis Log Viewer Configuration & Scripts -->
     <script>
-        window.RaytechLogViewer = {
+        window.RaydisLogViewer = {
             activeKey: @json($selectedFile ? $selectedFile['key'] : ''),
             activeName: @json($selectedFile ? $selectedFile['name'] : ''),
             defaultTheme: @json($themeConfig['default_mode'] ?? 'light'),
@@ -529,14 +533,16 @@
             clearUrl: @json(route($clearRoute)),
             logoutUrl: @json(!empty($logoutRoute) ? route($logoutRoute) : ''),
             isSecurityEnabled: @json(!empty($isSecurityEnabled)),
-            destroyShortcutKey: @json(config('raytech-log-viewer.security.destroy_shortcut.key', 'd')),
-            homeUrl: @json(config('raytech-log-viewer.theme.back_url', '/')),
+            destroyShortcutKey: @json(config('raydis-log-viewer.security.destroy_shortcut.key', config('raytech-log-viewer.security.destroy_shortcut.key', 'd'))),
+            homeUrl: @json(config('raydis-log-viewer.theme.back_url', config('raytech-log-viewer.theme.back_url', '/'))),
             csrfToken: @json(csrf_token()),
             initialLineLimit: @json($lineLimit ?? 500),
             initialAutoRefresh: @json($currentAuto ?? 10000),
             stats: @json($stats ?? []),
             initialLines: @json($parsedLines)
         };
+        // Backwards compatibility alias
+        window.RaytechLogViewer = window.RaydisLogViewer;
     </script>
     <script src="{{ $jsUrl }}?v={{ $version ?? '1.0.0' }}"></script>
 </body>

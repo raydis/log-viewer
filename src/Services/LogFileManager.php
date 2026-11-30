@@ -1,6 +1,6 @@
 <?php
 
-namespace Raytech\LogViewer\Services;
+namespace Raydis\LogViewer\Services;
 
 class LogFileManager
 {
@@ -119,8 +119,8 @@ class LogFileManager
         $entries = [];
 
         // 1. Config entries
-        $configDirs = config('raytech-log-viewer.logs.extra_directories', []);
-        $configFiles = config('raytech-log-viewer.logs.extra_files', []);
+        $configDirs = config('raydis-log-viewer.logs.extra_directories', config('raytech-log-viewer.logs.extra_directories', []));
+        $configFiles = config('raydis-log-viewer.logs.extra_files', config('raytech-log-viewer.logs.extra_files', []));
 
         if (is_array($configDirs)) {
             $entries = array_merge($entries, $configDirs);
@@ -132,6 +132,8 @@ class LogFileManager
         // 2. Environment variables fallback
         $envPaths = env('LOG_VIEWER_DIRS')
             ?: env('LOG_VIEWER_FILES')
+            ?: env('RAYDIS_LOG_VIEWER_DIRS')
+            ?: env('RAYDIS_LOG_VIEWER_FILES')
             ?: env('RAYTECH_LOG_VIEWER_DIRS')
             ?: env('RAYTECH_LOG_VIEWER_FILES')
             ?: env('SERVER_LOGS_PATH')
@@ -156,12 +158,12 @@ class LogFileManager
      */
     public function isServerLogsEnabled(): bool
     {
-        $showServer = config('raytech-log-viewer.logs.show_server_logs');
+        $showServer = config('raydis-log-viewer.logs.show_server_logs', config('raytech-log-viewer.logs.show_server_logs'));
         if ($showServer !== null) {
             return (bool) $showServer;
         }
 
-        $scanServer = config('raytech-log-viewer.logs.scan_server_logs');
+        $scanServer = config('raydis-log-viewer.logs.scan_server_logs', config('raytech-log-viewer.logs.scan_server_logs'));
         if ($scanServer !== null) {
             return (bool) $scanServer;
         }
@@ -183,7 +185,7 @@ class LogFileManager
         $dirs = [];
 
         // 1. Dynamic PHP error log directory from server runtime configuration
-        if (config('raytech-log-viewer.logs.scan_php_error_log', true)) {
+        if (config('raydis-log-viewer.logs.scan_php_error_log', config('raytech-log-viewer.logs.scan_php_error_log', true))) {
             $phpErrorLog = ini_get('error_log');
             if (!empty($phpErrorLog) && is_string($phpErrorLog)) {
                 $dir = dirname($phpErrorLog);
@@ -268,7 +270,7 @@ class LogFileManager
         $logFiles = [];
 
         // 1. Laravel Logs
-        if (config('raytech-log-viewer.logs.scan_laravel_logs', true) && function_exists('storage_path')) {
+        if (config('raydis-log-viewer.logs.scan_laravel_logs', config('raytech-log-viewer.logs.scan_laravel_logs', true)) && function_exists('storage_path')) {
             $laravelLogsPath = storage_path('logs');
             if (is_dir($laravelLogsPath)) {
                 $files = array_unique(array_merge(
@@ -343,7 +345,7 @@ class LogFileManager
             }
 
             // Check if PHP error log is explicitly located somewhere else
-            if (config('raytech-log-viewer.logs.scan_php_error_log', false)) {
+            if (config('raydis-log-viewer.logs.scan_php_error_log', config('raytech-log-viewer.logs.scan_php_error_log', false))) {
                 $phpErrorLog = ini_get('error_log');
                 if (!empty($phpErrorLog) && file_exists($phpErrorLog)) {
                     $realPath = realpath($phpErrorLog) ?: $phpErrorLog;
@@ -447,7 +449,7 @@ class LogFileManager
         }
 
         // Apply ignore filter patterns if configured
-        $ignorePatterns = config('raytech-log-viewer.logs.ignore_files', []);
+        $ignorePatterns = config('raydis-log-viewer.logs.ignore_files', config('raytech-log-viewer.logs.ignore_files', []));
         if (!empty($ignorePatterns) && is_array($ignorePatterns)) {
             $logFiles = array_filter($logFiles, function ($file) use ($ignorePatterns) {
                 foreach ($ignorePatterns as $pattern) {

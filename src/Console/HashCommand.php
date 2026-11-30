@@ -1,6 +1,6 @@
 <?php
 
-namespace Raytech\LogViewer\Console;
+namespace Raydis\LogViewer\Console;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
@@ -13,9 +13,16 @@ class HashCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'raytech-log-viewer:hash 
+    protected $signature = 'raydis-log-viewer:hash 
                             {password? : The plain-text password to hash} 
                             {--algo=bcrypt : Hash algorithm (bcrypt, sha256, or encrypt)}';
+
+    /**
+     * Command aliases for backwards compatibility.
+     *
+     * @var array<string>
+     */
+    protected $aliases = ['raytech-log-viewer:hash'];
 
     /**
      * The console command description.
@@ -45,7 +52,7 @@ class HashCommand extends Command
         $algo = strtolower((string) $this->option('algo'));
 
         $this->newLine();
-        $this->info('🔒 Generating Secure Hash for RayTech Log Viewer...');
+        $this->info('🔒 Generating Secure Hash for Raydis Log Viewer...');
 
         $hashed = match ($algo) {
             'sha256' => hash('sha256', $plain),

@@ -1,6 +1,6 @@
 <?php
 
-namespace Raytech\LogViewer\Console;
+namespace Raydis\LogViewer\Console;
 
 use Illuminate\Console\Command;
 
@@ -11,14 +11,21 @@ class InstallCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'raytech-log-viewer:install {--force : Overwrite existing configuration file}';
+    protected $signature = 'raydis-log-viewer:install {--force : Overwrite existing configuration file}';
+
+    /**
+     * Backward-compatibility command aliases.
+     *
+     * @var array
+     */
+    protected $aliases = ['raytech-log-viewer:install'];
 
     /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'Install and publish RayTech Log Viewer configuration and assets';
+    protected $description = 'Install and publish Raydis Log Viewer configuration and assets';
 
     /**
      * Execute the console command.
@@ -27,31 +34,34 @@ class InstallCommand extends Command
      */
     public function handle(): int
     {
-        $this->info('🚀 Installing RayTech Log Viewer Plugin...');
+        $this->info('🚀 Installing Raydis Log Viewer Plugin...');
 
-        $params = ['--tag' => 'raytech-log-viewer-config'];
+        $params = ['--tag' => 'raydis-log-viewer-config'];
         if ($this->option('force')) {
             $params['--force'] = true;
         }
 
         $this->callSilent('vendor:publish', $params);
 
-        $assetParams = ['--tag' => 'raytech-log-viewer-assets'];
+        $assetParams = ['--tag' => 'raydis-log-viewer-assets'];
         if ($this->option('force')) {
             $assetParams['--force'] = true;
         }
 
         $this->callSilent('vendor:publish', $assetParams);
 
-        $prefix = config('raytech-log-viewer.route.prefix', 'log-viewer');
+        $prefix = config('raydis-log-viewer.route.prefix', 'log-viewer');
         $url = url($prefix);
 
         $this->newLine();
-        $this->info('✅ RayTech Log Viewer installed successfully!');
+        $this->info('✅ Raydis Log Viewer installed successfully!');
         $this->line("📍 Access URL: <fg=cyan>{$url}</>");
-        $this->line('⚙️  Config File: <fg=yellow>config/raytech-log-viewer.php</>');
+        $this->line('⚙️  Config File: <fg=yellow>config/raydis-log-viewer.php</>');
+        $this->line('🎨 Published Assets: <fg=yellow>public/css/, public/js/, public/img/</>');
         $this->newLine();
-        $this->comment('Tip: You can customize theme color, route prefix, middleware, and extra log files in config/raytech-log-viewer.php');
+        $this->line('⭐ <fg=yellow>Love Raydis Log Viewer? Please give us a star on GitHub:</> <fg=cyan>https://github.com/raydis/log-viewer</>');
+        $this->newLine();
+        $this->comment('Tip: You can customize theme color, route prefix, middleware, and extra log files in config/raydis-log-viewer.php');
 
         return Command::SUCCESS;
     }

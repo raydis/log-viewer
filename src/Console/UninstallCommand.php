@@ -1,6 +1,6 @@
 <?php
 
-namespace Raytech\LogViewer\Console;
+namespace Raydis\LogViewer\Console;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
@@ -12,16 +12,23 @@ class UninstallCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'raytech-log-viewer:uninstall 
+    protected $signature = 'raydis-log-viewer:uninstall 
                             {--force : Force removal without interactive confirmation}
-                            {--keep-config : Keep published config/raytech-log-viewer.php}';
+                            {--keep-config : Keep published config/raydis-log-viewer.php}';
+
+    /**
+     * Command aliases for backwards compatibility.
+     *
+     * @var array<string>
+     */
+    protected $aliases = ['raytech-log-viewer:uninstall'];
 
     /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'Uninstall RayTech Log Viewer and remove all published assets and configuration';
+    protected $description = 'Uninstall Raydis Log Viewer and remove all published assets and configuration';
 
     /**
      * Execute the console command.
@@ -30,68 +37,105 @@ class UninstallCommand extends Command
      */
     public function handle(): int
     {
-        $this->warn('⚠️  Preparing to uninstall RayTech Log Viewer...');
+        $this->warn('⚠️  Preparing to uninstall Raydis Log Viewer...');
 
         if (!$this->option('force')) {
-            if (!$this->confirm('Are you sure you want to remove all published RayTech Log Viewer assets and configuration files?', true)) {
+            if (!$this->confirm('Are you sure you want to remove all published Raydis Log Viewer assets and configuration files?', true)) {
                 $this->info('Uninstall cancelled.');
                 return Command::SUCCESS;
             }
         }
 
-        // 1. Remove published assets
+        // 1. Remove published assets (direct public/ paths)
         if (function_exists('public_path')) {
-            $assetsPath = public_path('vendor/raytech-log-viewer');
-            if (File::exists($assetsPath) || is_link($assetsPath)) {
-                if (is_link($assetsPath)) {
-                    // Safe removal for junctions/symlinks: do not recurse into target source folder
-                    if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
-                        @rmdir($assetsPath);
-                    } else {
-                        @unlink($assetsPath);
-                    }
-                } else {
-                    File::deleteDirectory($assetsPath);
+            $publishedFiles = [
+                public_path('css/raydis-log-viewer.min.css'),
+                public_path('css/raydis-log-viewer.css'),
+                public_path('css/raytech-log-viewer.min.css'),
+                public_path('css/raytech-log-viewer.css'),
+                public_path('js/raydis-log-viewer.min.js'),
+                public_path('js/raydis-log-viewer.js'),
+                public_path('js/raytech-log-viewer.min.js'),
+                public_path('js/raytech-log-viewer.js'),
+                public_path('img/default_logo.png'),
+            ];
+
+            foreach ($publishedFiles as $filePath) {
+                if (File::exists($filePath)) {
+                    File::delete($filePath);
+                    $rel = str_replace(public_path(), 'public', $filePath);
+                    $this->line("🗑️  Removed published asset: <fg=yellow>{$rel}</>");
                 }
-                $this->line('🗑️  Removed published assets: <fg=yellow>public/vendor/raytech-log-viewer/</>');
+            }
+
+            // Legacy vendor directory cleanup if present
+            $legacyDirs = [
+                public_path('vendor/raydis-log-viewer'),
+                public_path('vendor/raytech-log-viewer'),
+            ];
+            foreach ($legacyDirs as $dir) {
+                if (File::exists($dir) || is_link($dir)) {
+                    if (is_link($dir)) {
+                        if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
+                            @rmdir($dir);
+                        } else {
+                            @unlink($dir);
+                        }
+                    } else {
+                        File::deleteDirectory($dir);
+                    }
+                    $rel = str_replace(public_path(), 'public', $dir);
+                    $this->line("🗑️  Removed legacy asset folder: <fg=yellow>{$rel}/</>");
+                }
             }
         }
 
         // 2. Remove published views (if any)
         if (function_exists('resource_path')) {
-            $viewsPath = resource_path('views/vendor/raytech-log-viewer');
-            if (File::exists($viewsPath) || is_link($viewsPath)) {
-                if (is_link($viewsPath)) {
-                    if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
-                        @rmdir($viewsPath);
+            $viewsPaths = [
+                resource_path('views/vendor/raydis-log-viewer'),
+                resource_path('views/vendor/raytech-log-viewer'),
+            ];
+            foreach ($viewsPaths as $viewsPath) {
+                if (File::exists($viewsPath) || is_link($viewsPath)) {
+                    if (is_link($viewsPath)) {
+                        if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
+                            @rmdir($viewsPath);
+                        } else {
+                            @unlink($viewsPath);
+                        }
                     } else {
-                        @unlink($viewsPath);
+                        File::deleteDirectory($viewsPath);
                     }
-                } else {
-                    File::deleteDirectory($viewsPath);
+                    $this->line("🗑️  Removed published views: <fg=yellow>{$viewsPath}</>");
                 }
-                $this->line('🗑️  Removed published views: <fg=yellow>resources/views/vendor/raytech-log-viewer/</>');
             }
         }
 
         // 3. Remove published configuration
         if (!$this->option('keep-config')) {
             if (function_exists('config_path')) {
-                $configPath = config_path('raytech-log-viewer.php');
-                if (File::exists($configPath)) {
-                    File::delete($configPath);
-                    $this->line('🗑️  Removed configuration file: <fg=yellow>config/raytech-log-viewer.php</>');
+                $configPaths = [
+                    config_path('raydis-log-viewer.php'),
+                    config_path('raytech-log-viewer.php'),
+                ];
+                foreach ($configPaths as $configPath) {
+                    if (File::exists($configPath)) {
+                        File::delete($configPath);
+                        $rel = str_replace(config_path(), 'config', $configPath);
+                        $this->line("🗑️  Removed configuration file: <fg=yellow>{$rel}</>");
+                    }
                 }
             }
         } else {
-            $this->line('ℹ️  Retained configuration file: <fg=cyan>config/raytech-log-viewer.php</>');
+            $this->line('ℹ️  Retained configuration file in config/');
         }
 
         // 4. Clear route, config, and view caches
         $this->clearApplicationCaches();
 
         $this->newLine();
-        $this->info('✅ All published RayTech Log Viewer files have been removed!');
+        $this->info('✅ All published Raydis Log Viewer files have been removed!');
         $this->newLine();
         $this->alert('IMPORTANT: COMPLETE UNINSTALLATION STEP');
         $this->line('  Laravel packages remain registered in Composer until explicitly removed.');
@@ -99,7 +143,7 @@ class UninstallCommand extends Command
         $this->line('  Laravel\'s ServiceProvider will still be loaded by Composer auto-discovery.');
         $this->newLine();
         $this->line('  To completely remove the package and disable all routes (<fg=cyan>/log-viewer</>), run:');
-        $this->line('    <fg=yellow;options=bold>composer remove raytech/raytech-log-viewer</>');
+        $this->line('    <fg=yellow;options=bold>composer remove raydis/raydis-log-viewer</>');
         $this->newLine();
 
         return Command::SUCCESS;

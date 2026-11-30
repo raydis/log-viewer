@@ -1,6 +1,6 @@
 # Security Policy
 
-RayTech takes the security of our software products and open-source packages seriously. This document outlines the security policies, supported versions, vulnerability reporting guidelines, and built-in security features for **RayTech Log Viewer** (`raytech/raytech-log-viewer`).
+Raydis takes the security of our software products and open-source packages seriously. This document outlines the security policies, supported versions, vulnerability reporting guidelines, and built-in security features for **Raydis Log Viewer** (`raydis/raydis-log-viewer`).
 
 ---
 
@@ -10,7 +10,7 @@ We actively provide security patches, bug fixes, and maintenance updates for the
 
 | Version | Supported | PHP Versions | Laravel Framework Versions |
 |---|---|---|---|
-| **1.0.x** | :white_check_mark: Active | `^8.0`, `^8.1`, `^8.2`, `^8.3`, `^8.4`, `^8.5` | `^8.0` through `^12.0` |
+| **1.x** | :white_check_mark: Active | `^8.0`, `^8.1`, `^8.2`, `^8.3`, `^8.4`, `^8.5` | `^8.0` and above (all Laravel 8+ versions) |
 | **< 1.0.0** | :x: End of Life | None | None |
 
 We recommend always running the latest minor release of the package to ensure you have the latest security hardening and features.
@@ -19,13 +19,13 @@ We recommend always running the latest minor release of the package to ensure yo
 
 ## 🚨 Reporting a Vulnerability
 
-If you discover a security vulnerability within RayTech Log Viewer, **please do NOT open a public GitHub issue, pull request, or discussion**. Disclosing vulnerabilities publicly before a patch is released can put production applications at risk.
+If you discover a security vulnerability within Raydis Log Viewer, **please do NOT open a public GitHub issue, pull request, or discussion**. Disclosing vulnerabilities publicly before a patch is released can put production applications at risk.
 
 ### Responsible Disclosure Process
 
 1. **Email or GitHub Advisory**:
-   - Submit a report privately via **[GitHub Security Advisories](https://github.com/raytech-us/log-viewer/security/advisories/new)**.
-   - Alternatively, email the RayTech Core Security Team at **`dev@raytech.local`**.
+   - Submit a report privately via **[GitHub Security Advisories](https://github.com/raydis/log-viewer/security/advisories/new)**.
+   - Alternatively, email the Raydis Core Security Team at **`dev@raydis.io`**.
 
 2. **Information to Include in Your Report**:
    - A detailed description of the vulnerability and its potential impact.
@@ -43,7 +43,7 @@ If you discover a security vulnerability within RayTech Log Viewer, **please do 
 
 ## 🔒 Built-In Security Architecture & Hardening
 
-RayTech Log Viewer includes multiple defense-in-depth security layers to protect your application logs, server diagnostics, and sensitive credentials:
+Raydis Log Viewer includes multiple defense-in-depth security layers to protect your application logs, server diagnostics, and sensitive credentials:
 
 ### 1. Strict Path Traversal & Sensitive File Blocker
 To prevent Local File Inclusion (LFI) and directory traversal attacks (`../../`), the file manager:
@@ -58,7 +58,7 @@ To prevent Local File Inclusion (LFI) and directory traversal attacks (`../../`)
 ### 2. Multi-Layer Route Authorization
 Access to the `/log-viewer` dashboard and API endpoints must satisfy three layers of security:
 - **Route Middleware**: Configurable via `LOG_VIEWER_MIDDLEWARE` (supports `auth`, `admin`, `can:view-logs`).
-- **Programmatic Auth Gates**: Custom closures via `RaytechLogViewer::auth(function ($request) { ... })`.
+- **Programmatic Auth Gates**: Custom closures via `RaydisLogViewer::auth(function ($request) { ... })`.
 - **IP Address & CIDR Subnet Whitelisting**: Restrict access via `LOG_VIEWER_ALLOWED_IPS`. Supports exact IPs (`127.0.0.1`), wildcards (`192.168.1.*`), and IPv4/IPv6 CIDR subnets (`10.0.0.0/8`).
 
 ### 3. Standalone Password Protection & Brute-Force Rate Limiting
@@ -92,7 +92,7 @@ Every HTTP response from the log viewer automatically includes standard security
 
 ## ⚙️ Production Hardening Best Practices
 
-When deploying RayTech Log Viewer in production environments, follow these operational best practices:
+When deploying Raydis Log Viewer in production environments, follow these operational best practices:
 
 1. **Never Leave Routes Open to the Public**:
    Always protect the log viewer using application authentication middleware:
@@ -113,10 +113,10 @@ When deploying RayTech Log Viewer in production environments, follow these opera
 4. **Use HTTPS**:
    Always serve your Laravel application over TLS/HTTPS to protect session cookies and log data in transit.
 5. **Keep Package Updated**:
-   Regularly run `composer update raytech/raytech-log-viewer && php artisan raytech-log-viewer:update` to maintain up-to-date security patches.
+   Regularly run `composer update raydis/raydis-log-viewer && php artisan raydis-log-viewer:update` to maintain up-to-date security patches.
 
 ---
 
 ## 📄 License & Attribution
 
-This security policy is maintained by the **RayTech Engineering Team** and applies to all releases of `raytech/raytech-log-viewer`.
+This security policy is maintained by the **Raydis Engineering Team** and applies to all releases of `raydis/raydis-log-viewer`.

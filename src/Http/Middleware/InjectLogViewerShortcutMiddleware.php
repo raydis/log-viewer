@@ -1,10 +1,10 @@
 <?php
 
-namespace Raytech\LogViewer\Http\Middleware;
+namespace Raydis\LogViewer\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Raytech\LogViewer\RaytechLogViewer;
+use Raydis\LogViewer\RaydisLogViewer;
 use Symfony\Component\HttpFoundation\Response;
 
 class InjectLogViewerShortcutMiddleware
@@ -21,17 +21,17 @@ class InjectLogViewerShortcutMiddleware
         $response = $next($request);
 
         // 0. Check if log viewer plugin is globally enabled
-        if (!config('raytech-log-viewer.enabled', true)) {
+        if (!config('raydis-log-viewer.enabled', config('raytech-log-viewer.enabled', true))) {
             return $response;
         }
 
         // 1. Check if shortcut feature is enabled in config
-        if (!config('raytech-log-viewer.shortcut.enabled', false)) {
+        if (!config('raydis-log-viewer.shortcut.enabled', config('raytech-log-viewer.shortcut.enabled', false))) {
             return $response;
         }
 
         // 2. Only inject if auto_inject is true
-        if (!config('raytech-log-viewer.shortcut.auto_inject', true)) {
+        if (!config('raydis-log-viewer.shortcut.auto_inject', config('raytech-log-viewer.shortcut.auto_inject', true))) {
             return $response;
         }
 
@@ -41,7 +41,7 @@ class InjectLogViewerShortcutMiddleware
         }
 
         // 4. Do not inject if already inside the log-viewer interface
-        $routePrefix = trim((string) config('raytech-log-viewer.route.prefix', 'log-viewer'), '/');
+        $routePrefix = trim((string) config('raydis-log-viewer.route.prefix', config('raytech-log-viewer.route.prefix', 'log-viewer')), '/');
         if ($request->is($routePrefix) || $request->is($routePrefix . '/*')) {
             return $response;
         }
@@ -64,7 +64,7 @@ class InjectLogViewerShortcutMiddleware
         }
 
         // 8. Inject the script right before </body>
-        $script = RaytechLogViewer::renderShortcutScript();
+        $script = RaydisLogViewer::renderShortcutScript();
         if (empty($script)) {
             return $response;
         }

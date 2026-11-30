@@ -3,7 +3,7 @@
 return [
     /*
      * |--------------------------------------------------------------------------
-     * | RayTech Log Viewer Enabled
+     * | Raydis Log Viewer Enabled
      * |--------------------------------------------------------------------------
      * |
      * | Set to false to temporarily disable the log viewer interface and API
@@ -53,8 +53,8 @@ return [
         'default_mode' => env('LOG_VIEWER_THEME', 'light'),
         'primary_color' => env('LOG_VIEWER_PRIMARY_COLOR', '#1f6feb'),
         'title' => env('LOG_VIEWER_TITLE', 'Log Viewer'),
-        'brand_name' => env('APP_NAME', 'RayTech'),
-        'brand_logo' => env('LOG_VIEWER_LOGO', 'vendor/raytech-log-viewer/img/default_logo.png'),
+        'brand_name' => env('APP_NAME', 'Raydis'),
+        'brand_logo' => env('LOG_VIEWER_LOGO', 'img/default_logo.png'),
         'back_url' => env('LOG_VIEWER_BACK_URL', '/'),
         'back_url_name' => env('LOG_VIEWER_BACK_URL_NAME', 'Back To Home'),
         'show_back_button' => env('LOG_VIEWER_SHOW_BACK_BUTTON', true),
@@ -172,7 +172,7 @@ return [
      * | - password: Hashed password required to access log viewer.
      * |   Always stored as a hashed/encrypted string and validated strictly using
      * |   the `Hash::check()` method. By default, contains the pre-computed hash for 'test26'.
-     * |   Generate your own custom hash via: `php artisan raytech-log-viewer:hash <password>`
+     * |   Generate your own custom hash via: `php artisan raydis-log-viewer:hash <password>`
      * | - allowed_ips: IP address whitelist. When null, empty string, or empty array,
      * |   access is allowed to all. Supports exact IPs ('127.0.0.1', '::1'), wildcards
      * |   ('192.168.1.*'), and CIDR subnets ('10.0.0.0/8', '192.168.0.0/16').

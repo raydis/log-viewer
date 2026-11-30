@@ -1,9 +1,9 @@
 <?php
 
-namespace Raytech\LogViewer\Console;
+namespace Raydis\LogViewer\Console;
 
 use Illuminate\Console\Command;
-use Raytech\LogViewer\Services\LogFileManager;
+use Raydis\LogViewer\Services\LogFileManager;
 
 class ClearCommand extends Command
 {
@@ -12,18 +12,25 @@ class ClearCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'raytech-log-viewer:clear 
+    protected $signature = 'raydis-log-viewer:clear 
                             {file? : Optional filename of the log to clear (e.g. laravel.log)} 
                             {--all : Clear all detected log files}
                             {--days= : Clear daily/rotated log files older than X days (requires features.allow_days_cleanup)}
                             {--force : Force execution without interactive confirmation}';
 
     /**
+     * Command aliases for backwards compatibility.
+     *
+     * @var array<string>
+     */
+    protected $aliases = ['raytech-log-viewer:clear'];
+
+    /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'Clear one, all, or aged daily log files tracked by RayTech Log Viewer';
+    protected $description = 'Clear one, all, or aged daily log files tracked by Raydis Log Viewer';
 
     /**
      * Execute the console command.
@@ -45,7 +52,7 @@ class ClearCommand extends Command
 
         // 1. Retention cleanup by age in days
         if ($days !== null) {
-            $isAllowed = (bool) config('raytech-log-viewer.features.allow_days_cleanup', false);
+            $isAllowed = (bool) config('raydis-log-viewer.features.allow_days_cleanup', config('raytech-log-viewer.features.allow_days_cleanup', false));
             if (!$isAllowed) {
                 $this->error("✖ Retention cleanup via --days is disabled in configuration. Enable 'features.allow_days_cleanup' or set LOG_VIEWER_ALLOW_DAYS_CLEANUP=true in your .env to use this feature.");
                 return Command::FAILURE;

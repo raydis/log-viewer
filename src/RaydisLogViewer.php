@@ -1,17 +1,17 @@
 <?php
 
-namespace Raytech\LogViewer;
+namespace Raydis\LogViewer;
 
-use Raytech\LogViewer\Services\AssetCompiler;
-use Raytech\LogViewer\Services\LogFileManager;
-use Raytech\LogViewer\Services\LogParser;
+use Raydis\LogViewer\Services\AssetCompiler;
+use Raydis\LogViewer\Services\LogFileManager;
+use Raydis\LogViewer\Services\LogParser;
 
-class RaytechLogViewer
+class RaydisLogViewer
 {
     /**
      * Current package version.
      */
-    public const VERSION = '1.3.1';
+    public const VERSION = '1.4.0';
 
     /**
      * Optional custom access restriction callback(s) or middleware(s).
@@ -132,12 +132,12 @@ class RaytechLogViewer
      */
     public static function url(array $parameters = []): string
     {
-        $routeName = config('raytech-log-viewer.route.name', 'raytech-log-viewer.') . 'index';
+        $routeName = config('raydis-log-viewer.route.name', 'raydis-log-viewer.') . 'index';
         if (function_exists('route') && \Illuminate\Support\Facades\Route::has($routeName)) {
             return route($routeName, $parameters);
         }
 
-        $prefix = config('raytech-log-viewer.route.prefix', 'raytech-log-viewer');
+        $prefix = config('raydis-log-viewer.route.prefix', 'raydis-log-viewer');
         $query = !empty($parameters) ? '?' . http_build_query($parameters) : '';
         return url($prefix . $query);
     }
@@ -176,28 +176,28 @@ class RaytechLogViewer
      */
     public static function renderShortcutScript(): string
     {
-        $enabled = (bool) config('raytech-log-viewer.shortcut.enabled', false);
+        $enabled = (bool) config('raydis-log-viewer.shortcut.enabled', false);
         if (!$enabled) {
             return '';
         }
 
-        $routePrefix = trim((string) config('raytech-log-viewer.route.prefix', 'log-viewer'), '/');
+        $routePrefix = trim((string) config('raydis-log-viewer.route.prefix', 'log-viewer'), '/');
         $url = url($routePrefix);
-        $key = strtolower((string) config('raytech-log-viewer.shortcut.key', 'x'));
-        $ctrlRequired = config('raytech-log-viewer.shortcut.ctrl', true) ? 'true' : 'false';
-        $shiftRequired = config('raytech-log-viewer.shortcut.shift', true) ? 'true' : 'false';
-        $altRequired = config('raytech-log-viewer.shortcut.alt', false) ? 'true' : 'false';
-        $target = config('raytech-log-viewer.shortcut.new_tab', true) ? '_blank' : '_self';
+        $key = strtolower((string) config('raydis-log-viewer.shortcut.key', 'x'));
+        $ctrlRequired = config('raydis-log-viewer.shortcut.ctrl', true) ? 'true' : 'false';
+        $shiftRequired = config('raydis-log-viewer.shortcut.shift', true) ? 'true' : 'false';
+        $altRequired = config('raydis-log-viewer.shortcut.alt', false) ? 'true' : 'false';
+        $target = config('raydis-log-viewer.shortcut.new_tab', true) ? '_blank' : '_self';
 
-        $destroyKey = strtolower((string) config('raytech-log-viewer.security.destroy_shortcut.key', 'd'));
-        $destroyEnabled = config('raytech-log-viewer.security.destroy_shortcut.enabled', true) ? 'true' : 'false';
+        $destroyKey = strtolower((string) config('raydis-log-viewer.security.destroy_shortcut.key', 'd'));
+        $destroyEnabled = config('raydis-log-viewer.security.destroy_shortcut.enabled', true) ? 'true' : 'false';
         $logoutUrl = url($routePrefix . '/logout');
         $csrfToken = function_exists('csrf_token') ? csrf_token() : '';
 
         $js = <<<JS
             (function() {
-                if (window.__raytechLogViewerShortcutBound) return;
-                window.__raytechLogViewerShortcutBound = true;
+                if (window.__raydisLogViewerShortcutBound) return;
+                window.__raydisLogViewerShortcutBound = true;
                 document.addEventListener('keydown', function(e) {
                     var ctrlMatch = {$ctrlRequired} ? (e.ctrlKey || e.metaKey) : (!e.ctrlKey && !e.metaKey);
                     var shiftMatch = {$shiftRequired} ? e.shiftKey : !e.shiftKey;
@@ -221,7 +221,7 @@ class RaytechLogViewer
                                     new BroadcastChannel('log_viewer_sync').postMessage({ action: 'destroy_and_close' });
                                 }
                                 localStorage.setItem('log_viewer_session_destroyed', Date.now().toString());
-                                localStorage.setItem('raytech_log_viewer_session_destroyed', Date.now().toString());
+                                localStorage.setItem('raydis_log_viewer_session_destroyed', Date.now().toString());
                                 fetch('{$logoutUrl}', {
                                     method: 'POST',
                                     headers: {
@@ -237,12 +237,12 @@ class RaytechLogViewer
             })();
             JS;
 
-        $shouldEncrypt = (bool) config('raytech-log-viewer.shortcut.encrypt', true);
+        $shouldEncrypt = (bool) config('raydis-log-viewer.shortcut.encrypt', true);
         if ($shouldEncrypt) {
             $encryptedJs = AssetCompiler::obfuscateJs($js);
             return "<script>{$encryptedJs}</script>";
         }
 
-        return "<!-- RayTech Log Viewer Global Hotkey (Ctrl+Shift+{$key}) & Emergency Close (Ctrl+Shift+{$destroyKey}) -->\n<script>\n{$js}\n</script>";
+        return "<!-- Raydis Log Viewer Global Hotkey (Ctrl+Shift+{$key}) & Emergency Close (Ctrl+Shift+{$destroyKey}) -->\n<script>\n{$js}\n</script>";
     }
 }

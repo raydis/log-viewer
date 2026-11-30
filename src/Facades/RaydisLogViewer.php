@@ -1,6 +1,6 @@
 <?php
 
-namespace Raytech\LogViewer\Facades;
+namespace Raydis\LogViewer\Facades;
 
 use Illuminate\Support\Facades\Facade;
 
@@ -15,9 +15,9 @@ use Illuminate\Support\Facades\Facade;
  * @method static string url(array $parameters = [])
  * @method static array allFiles()
  *
- * @see \Raytech\LogViewer\RaytechLogViewer
+ * @see \Raydis\LogViewer\RaydisLogViewer
  */
-class RaytechLogViewer extends Facade
+class RaydisLogViewer extends Facade
 {
     /**
      * Get the registered name of the component.
@@ -26,6 +26,6 @@ class RaytechLogViewer extends Facade
      */
     protected static function getFacadeAccessor(): string
     {
-        return 'raytech-log-viewer';
+        return 'raydis-log-viewer';
     }
 }

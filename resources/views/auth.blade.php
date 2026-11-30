@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title>{{ $themeConfig['title'] ?? 'RayTech Log Viewer' }} — Authentication Required</title>
+    <title>{{ $themeConfig['title'] ?? 'Raydis Log Viewer' }} — Authentication Required</title>
     
     @if(!empty($logoUrl))
         <link rel="icon" type="image/jpeg" href="{{ $logoUrl }}">
@@ -14,7 +14,12 @@
     @if(!empty($assets['fontawesome_css']))
         <link rel="stylesheet" href="{{ $assets['fontawesome_css'] }}">
     @endif
-    <link rel="stylesheet" href="{{ route($assetRoute, ['file' => 'css/raytech-log-viewer.min.css']) }}?v={{ $version }}">
+    @php
+        $authCssUrl = (function_exists('public_path') && file_exists(public_path('css/raydis-log-viewer.min.css')))
+            ? asset('css/raydis-log-viewer.min.css')
+            : route($assetRoute, ['file' => 'css/raydis-log-viewer.min.css']);
+    @endphp
+    <link rel="stylesheet" href="{{ $authCssUrl }}?v={{ $version }}">
 
     <style>
         .auth-container {
@@ -212,8 +217,7 @@
     <script>
         (function() {
             try {
-                var savedTheme = localStorage.getItem('raytech_log_viewer_theme');
-                var savedTheme = localStorage.getItem('log_viewer_theme') || localStorage.getItem('log_theme') || localStorage.getItem('raytech_log_viewer_theme');
+                var savedTheme = localStorage.getItem('raydis_log_viewer_theme') || localStorage.getItem('log_viewer_theme') || localStorage.getItem('raytech_log_viewer_theme');
                 if (savedTheme) {
                     document.documentElement.setAttribute('data-theme', savedTheme);
                 }
@@ -228,7 +232,7 @@
                 <img src="{{ $logoUrl }}" alt="Logo" class="auth-logo">
             @endif
 
-            <h1 class="auth-title">{{ $themeConfig['brand_name'] ?? 'RayTech' }} Log Viewer</h1>
+            <h1 class="auth-title">{{ $themeConfig['brand_name'] ?? 'Raydis' }} Log Viewer</h1>
             <p class="auth-subtitle">Password verification required to access application logs.</p>
 
             @if(session('error'))

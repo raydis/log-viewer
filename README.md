@@ -1,7 +1,7 @@
-# RayTech Log Viewer (`raytech/raytech-log-viewer`)
+# Raydis Log Viewer (`raydis/raydis-log-viewer`)
 
 <p align="center">
-  <img src="public/img/default_logo.png" alt="RayTech Log Viewer Logo" width="120" style="border-radius: 12px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+  <img src="public/img/default_logo.png" alt="Raydis Log Viewer Logo" width="120" style="border-radius: 12px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
 </p>
 
 <p align="center">
@@ -9,12 +9,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/raytech-us/log-viewer"><img src="https://img.shields.io/badge/version-1.3.1-brightgreen.svg" alt="Version"></a>
-  <a href="https://packagist.org/packages/raytech/raytech-log-viewer"><img src="https://img.shields.io/badge/packagist-raytech%2Fraytech--log--viewer-orange.svg" alt="Packagist"></a>
+  <a href="https://github.com/raydis/log-viewer"><img src="https://img.shields.io/badge/version-1.4.0-brightgreen.svg" alt="Version"></a>
+  <a href="https://packagist.org/packages/raydis/raydis-log-viewer"><img src="https://img.shields.io/badge/packagist-raydis%2Fraydis--log--viewer-orange.svg" alt="Packagist"></a>
   <a href="https://php.net"><img src="https://img.shields.io/badge/php-%3E%3D8.0-8892BF.svg" alt="PHP Version"></a>
   <a href="https://laravel.com"><img src="https://img.shields.io/badge/laravel-%3E%3D8.0-FF2D20.svg" alt="Laravel"></a>
+  <a href="https://github.com/raydis/log-viewer/stargazers"><img src="https://img.shields.io/badge/GitHub-⭐_Star_Us-yellow.svg?style=flat&logo=github" alt="Star on GitHub"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License"></a>
 </p>
+
+> ⭐ **Love Raydis Log Viewer?** Please consider giving us a star on [GitHub (raydis/log-viewer)](https://github.com/raydis/log-viewer)! Your support helps keep this open-source tool maintained and evolving!
 
 ---
 
@@ -74,11 +77,11 @@
 
 ```bash
 # 1. Require package via Composer (or :dev-main for development branch)
-composer require raytech/raytech-log-viewer
-# Or: composer require raytech/raytech-log-viewer:dev-main
+composer require raydis/raydis-log-viewer
+# Or: composer require raydis/raydis-log-viewer:dev-main
 
 # 2. Publish config and assets
-php artisan raytech-log-viewer:install
+php artisan raydis-log-viewer:install
 
 # 3. Open in your browser
 # https://your-domain.test/log-viewer
@@ -94,34 +97,34 @@ Install via Composer in any standard Laravel application:
 
 ```bash
 # Standard release:
-composer require raytech/raytech-log-viewer
+composer require raydis/raydis-log-viewer
 
 # Or if requiring the development branch directly:
-composer require raytech/raytech-log-viewer:dev-main
+composer require raydis/raydis-log-viewer:dev-main
 
 # Publish configuration and assets:
-php artisan raytech-log-viewer:install
+php artisan raydis-log-viewer:install
 ```
 
 ---
 
 ### Method 2: GitHub Repository (VCS)
 
-If installing directly from a GitHub repository before a release tag is registered:
+If installing directly from the GitHub repository before a release tag is registered:
 
 1. Add the repository to your application's `composer.json`:
    ```bash
-   composer config repositories.raytech-log-viewer vcs https://github.com/raytech-us/log-viewer.git
+   composer config repositories.raydis-log-viewer vcs https://github.com/raydis/log-viewer.git
    ```
 
 2. Require the development or main branch:
    ```bash
-   composer require raytech/raytech-log-viewer:dev-main
+   composer require raydis/raydis-log-viewer:dev-main
    ```
 
 3. Publish configuration and assets:
    ```bash
-   php artisan raytech-log-viewer:install
+   php artisan raydis-log-viewer:install
    ```
 
 ---
@@ -143,15 +146,15 @@ If linking the package locally for private or local development:
            }
        ],
        "require": {
-           "raytech/raytech-log-viewer": "*"
+           "raydis/raydis-log-viewer": "*"
        }
    }
    ```
 
 2. Run:
    ```bash
-   composer update raytech/raytech-log-viewer
-   php artisan raytech-log-viewer:install
+   composer update raydis/raydis-log-viewer
+   php artisan raydis-log-viewer:install
    ```
 
 ---
@@ -161,18 +164,26 @@ If linking the package locally for private or local development:
 Run the installation command to publish the package configuration and public assets:
 
 ```bash
-php artisan raytech-log-viewer:install
+php artisan raydis-log-viewer:install
 ```
 
 To overwrite existing published files (e.g. after updating), use the `--force` flag:
 
 ```bash
-php artisan raytech-log-viewer:install --force
+php artisan raydis-log-viewer:install --force
 ```
 
-This publishes:
-- `config/raytech-log-viewer.php` - Main configuration file.
-- `public/vendor/raytech-log-viewer/` - Minified CSS, JS, branding images, and local offline FontAwesome webfonts.
+### What Gets Published?
+- `config/raydis-log-viewer.php` — Main configuration file.
+- `public/css/raydis-log-viewer.min.css` — Minified production stylesheet.
+- `public/js/raydis-log-viewer.min.js` — High-speed obfuscated client script.
+- `public/img/default_logo.png` — Default logo branding image.
+
+> 💡 **Clean Asset Publishing (No `public/vendor` Directory)**:
+> Assets are published directly into `public/css/`, `public/js/`, and `public/img/` without creating a nested `public/vendor/` folder.
+> 
+> 🐳 **Docker & Container Ready (Internal Vendor Serving)**:
+> In Docker containers, CI/CD pipelines, or live production environments, **publishing assets is completely optional**. If assets have not been published to the host `public/` directory, Raydis Log Viewer automatically streams assets internally directly from the package's internal `vendor/` source with HTTP 304 caching and ETag headers. Everything works right out of the box!
 
 ---
 
@@ -299,7 +310,7 @@ Filter visible records by severity level:
 
 ## ⚙️ Configuration & Environment Variables
 
-All settings can be configured via environment variables in your application's `.env` file or by editing `config/raytech-log-viewer.php`.
+All settings can be configured via environment variables in your application's `.env` file or by editing `config/raydis-log-viewer.php`.
 
 > [!TIP]
 > **Keep Only What You Need**: You **do not need to copy or keep all variables** in your `.env` file! All settings already come with safe, production-tested default values out of the box. You only need to add and customize the specific variables required for your project (e.g., setting `LOG_VIEWER_MIDDLEWARE` or changing `LOG_VIEWER_ROUTE_PREFIX`).
@@ -312,7 +323,7 @@ If you prefer to have all available settings readily documented in your `.env` f
 
 ```dotenv
 # ==============================================================================
-# RayTech Log Viewer - Complete Environment Configuration
+# Raydis Log Viewer - Complete Environment Configuration
 # ==============================================================================
 # Note: You only need to keep the variables you want to customize.
 # Any variable omitted here will automatically use its package default.
@@ -327,8 +338,8 @@ LOG_VIEWER_MIDDLEWARE=web
 # --- UI Theme & Branding ---
 LOG_VIEWER_THEME=light
 LOG_VIEWER_PRIMARY_COLOR="#1f6feb"
-LOG_VIEWER_TITLE="RayTech Log Viewer"
-LOG_VIEWER_LOGO="vendor/raytech-log-viewer/img/default_logo.png"
+LOG_VIEWER_TITLE="Raydis Log Viewer"
+LOG_VIEWER_LOGO="img/default_logo.png"
 LOG_VIEWER_SHOW_BACK_BUTTON=true
 LOG_VIEWER_BACK_URL="/"
 LOG_VIEWER_BACK_URL_NAME="Back To Home"
@@ -359,7 +370,7 @@ LOG_VIEWER_SHORTCUT_NEW_TAB=true
 
 # --- Security, Password Protection & Rate Limiting ---
 LOG_VIEWER_PASSWORD_PROTECTED=false
-# Default hash of 'test26'. Generate custom hash: php artisan raytech-log-viewer:hash <password>
+# Default hash of 'test26'. Generate custom hash: php artisan raydis-log-viewer:hash <password>
 LOG_VIEWER_PASSWORD="$2y$10$ZfUboNTMgBUhU5kVfoWyTu8X4B4WMr7trhWrjZGnpm4u9PLiDfv2W"
 # IP Whitelist: leave empty to allow all, or set exact IPs, wildcards ('192.168.1.*'), or CIDR ('10.0.0.0/8')
 # LOG_VIEWER_ALLOWED_IPS="127.0.0.1, ::1, 192.168.1.*"
@@ -390,8 +401,8 @@ LOG_VIEWER_REDACTION_ENABLED=true
 |---|---|---|
 | `LOG_VIEWER_THEME` | `light` | Default theme mode (`light` or `dark`) |
 | `LOG_VIEWER_PRIMARY_COLOR` | `#1f6feb` | Primary accent color for buttons and badges |
-| `LOG_VIEWER_TITLE` | `RayTech Log Viewer` | Browser tab title and topbar heading |
-| `LOG_VIEWER_LOGO` | `vendor/raytech-log-viewer/img/default_logo.png` | Logo path (used for header and favicon) |
+| `LOG_VIEWER_TITLE` | `Raydis Log Viewer` | Browser tab title and topbar heading |
+| `LOG_VIEWER_LOGO` | `img/default_logo.png` | Logo path (used for header and favicon) |
 | `LOG_VIEWER_SHOW_BACK_BUTTON` | `true` | Show or hide the "Back to App" button |
 | `LOG_VIEWER_BACK_URL` | `/` | Destination URL when clicking the back button |
 | `LOG_VIEWER_BACK_URL_NAME` | `Back To Home` | Label text on the back button |
@@ -446,7 +457,7 @@ LOG_VIEWER_REDACTION_ENABLED=true
 
 ## 🔒 Security & Access Control
 
-RayTech Log Viewer offers multiple layers of access control:
+Raydis Log Viewer offers multiple layers of access control:
 
 ### Option A: Route Middleware Protection
 
@@ -461,14 +472,14 @@ LOG_VIEWER_MIDDLEWARE="web,auth,can:view-logs"
 
 ### Option B: Programmatic Gate Closure
 
-Define custom access rules in `app/Providers/AppServiceProvider.php` using the `RaytechLogViewer` facade:
+Define custom access rules in `app/Providers/AppServiceProvider.php` using the `RaydisLogViewer` facade:
 
 ```php
-use Raytech\LogViewer\Facades\RaytechLogViewer;
+use Raydis\LogViewer\Facades\RaydisLogViewer;
 
 public function boot(): void
 {
-    RaytechLogViewer::auth(function ($request) {
+    RaydisLogViewer::auth(function ($request) {
         $user = $request->user();
         
         // Return true to allow, false to deny access
@@ -501,7 +512,7 @@ Enable an independent password challenge screen that operates without database u
 
 1. **Generate a secure hash**:
    ```bash
-   php artisan raytech-log-viewer:hash yourPasswordHere
+   php artisan raydis-log-viewer:hash yourPasswordHere
    ```
 
 2. **Add to `.env`**:
@@ -534,7 +545,7 @@ To prevent accidental leakage of sensitive credentials, the viewer automatically
 - Credit card numbers (13–16 digit PAN patterns)
 - Laravel encryption keys (`APP_KEY`)
 
-To customize redaction, configure `'redaction'` in `config/raytech-log-viewer.php`.
+To customize redaction, configure `'redaction'` in `config/raydis-log-viewer.php`.
 
 ---
 
@@ -575,10 +586,10 @@ The package provides several command-line tools for maintenance and automation:
 
 ```bash
 # Publish configuration and assets
-php artisan raytech-log-viewer:install
+php artisan raydis-log-viewer:install
 
 # Overwrite existing configuration and assets
-php artisan raytech-log-viewer:install --force
+php artisan raydis-log-viewer:install --force
 ```
 
 ---
@@ -587,13 +598,13 @@ php artisan raytech-log-viewer:install --force
 
 ```bash
 # Update published public assets (CSS, JS, images)
-php artisan raytech-log-viewer:update
+php artisan raydis-log-viewer:update
 
-# Update published config/raytech-log-viewer.php with latest defaults
-php artisan raytech-log-viewer:update --config
+# Update published config/raydis-log-viewer.php with latest defaults
+php artisan raydis-log-viewer:update --config
 
 # Update both assets and configuration simultaneously
-php artisan raytech-log-viewer:update --all
+php artisan raydis-log-viewer:update --all
 ```
 
 ---
@@ -602,16 +613,16 @@ php artisan raytech-log-viewer:update --all
 
 ```bash
 # Truncate the main laravel.log file
-php artisan raytech-log-viewer:clear
+php artisan raydis-log-viewer:clear
 
 # Truncate a specific log file
-php artisan raytech-log-viewer:clear laravel-2026-11-24.log
+php artisan raydis-log-viewer:clear laravel-2026-11-24.log
 
 # Truncate ALL detected log files
-php artisan raytech-log-viewer:clear --all
+php artisan raydis-log-viewer:clear --all
 
 # Purge daily rotated log files older than X days (e.g. 30 days)
-php artisan raytech-log-viewer:clear --days=30
+php artisan raydis-log-viewer:clear --days=30
 ```
 
 > 🛡️ **Safety Guard**: The `--days` option requires `LOG_VIEWER_ALLOW_DAYS_CLEANUP=true` in your `.env` to prevent accidental deletion in production environments.
@@ -624,30 +635,30 @@ Generate secure hashes for `LOG_VIEWER_PASSWORD`:
 
 ```bash
 # Generate Bcrypt hash (Default)
-php artisan raytech-log-viewer:hash myPassword123
+php artisan raydis-log-viewer:hash myPassword123
 
 # Generate SHA-256 hash
-php artisan raytech-log-viewer:hash myPassword123 --algo=sha256
+php artisan raydis-log-viewer:hash myPassword123 --algo=sha256
 
 # Generate Laravel encrypted string
-php artisan raytech-log-viewer:hash myPassword123 --algo=encrypt
+php artisan raydis-log-viewer:hash myPassword123 --algo=encrypt
 ```
 
 ---
 
 ### 5. Uninstalling
 
-To cleanly and completely remove RayTech Log Viewer from your Laravel application:
+To cleanly and completely remove Raydis Log Viewer from your Laravel application:
 
 ```bash
 # Step 1: Remove all published assets, views, and configuration files
-php artisan raytech-log-viewer:uninstall
+php artisan raydis-log-viewer:uninstall
 
 # (Optional) If you want to retain your customized config file:
-# php artisan raytech-log-viewer:uninstall --keep-config
+# php artisan raydis-log-viewer:uninstall --keep-config
 
 # Step 2: Completely remove the package dependency from Composer
-composer remove raytech/raytech-log-viewer
+composer remove raydis/raydis-log-viewer
 ```
 
 > [!NOTE]
@@ -677,13 +688,13 @@ When upgrading the package to a new version:
 
 ```bash
 # 1. Update package via Composer
-composer update raytech/raytech-log-viewer
+composer update raydis/raydis-log-viewer
 
 # 2. Update published assets (CSS, JS, fonts, images)
-php artisan raytech-log-viewer:update
+php artisan raydis-log-viewer:update
 
 # 3. (Optional) Check config for newly added keys
-php artisan raytech-log-viewer:update --config
+php artisan raydis-log-viewer:update --config
 ```
 
 ---
@@ -693,7 +704,7 @@ php artisan raytech-log-viewer:update --config
 #### Q: I get a 403 Forbidden error when opening `/log-viewer`.
 - If you configured `LOG_VIEWER_ALLOWED_IPS`, ensure your client IP is in the allowed whitelist.
 - If using `LOG_VIEWER_MIDDLEWARE="web,auth"`, ensure you are logged into your application first.
-- If using programmatic gate closure `RaytechLogViewer::auth(...)`, ensure the closure returns `true` for your user.
+- If using programmatic gate closure `RaydisLogViewer::auth(...)`, ensure the closure returns `true` for your user.
 
 #### Q: Will this package slow down my application or consume high memory on large log files?
 - **No.** The tail reader reads files in reverse 64KB binary chunks and stops reading once the requested number of lines (e.g. 500 lines) is reached. It never loads the entire log file into PHP memory.
@@ -702,7 +713,7 @@ php artisan raytech-log-viewer:update --config
 - **Yes.** By default (`LOG_VIEWER_USE_CDN=false`), all FontAwesome icons, fonts, CSS styles, and scripts are bundled locally inside the package. No external network requests are made.
 
 #### Q: How do I change the default brand logo or title?
-- Set `LOG_VIEWER_TITLE="My Company Logs"` and `LOG_VIEWER_LOGO="images/my-logo.png"` in your `.env` file or `config/raytech-log-viewer.php`.
+- Set `LOG_VIEWER_TITLE="My Company Logs"` and `LOG_VIEWER_LOGO="img/my-logo.png"` in your `.env` file or `config/raydis-log-viewer.php`.
 
 #### Q: Can I view server logs like Apache, Nginx, or PHP error logs?
 - **Yes.** Set `LOG_VIEWER_SHOW_SERVER_LOGS=true` and `LOG_VIEWER_SCAN_SERVER_LOGS=true` in your `.env`. The viewer will automatically scan common server log directories and `ini_get('error_log')`.
@@ -711,6 +722,6 @@ php artisan raytech-log-viewer:update --config
 
 ## 📄 License
 
-RayTech Log Viewer is open-source software licensed under the **[MIT License](LICENSE)**.
+Raydis Log Viewer is open-source software licensed under the **[MIT License](LICENSE)**.
 
-Copyright &copy; 2026 **RayTech**. All rights reserved.
+Copyright &copy; 2026 **Raydis**. All rights reserved.

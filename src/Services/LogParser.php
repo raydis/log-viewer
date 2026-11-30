@@ -1,6 +1,6 @@
 <?php
 
-namespace Raytech\LogViewer\Services;
+namespace Raydis\LogViewer\Services;
 
 class LogParser
 {
@@ -42,9 +42,9 @@ class LogParser
             return 'debug';
         }
 
-        // Avoid classifying access log requests as errors just because URL contains /raytech-log-viewer or /error-log
-        if (str_contains($line, '/log-viewer') || str_contains($line, '/error-log') || str_contains($line, '/raytech-log-viewer')) {
-            if (preg_match('/"(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+[^"]*(\/raytech-log-viewer|\/error-log|\/log-viewer)/i', $line)) {
+        // Avoid classifying access log requests as errors just because URL contains /raydis-log-viewer, /raytech-log-viewer or /error-log
+        if (str_contains($line, '/log-viewer') || str_contains($line, '/error-log') || str_contains($line, '/raydis-log-viewer') || str_contains($line, '/raytech-log-viewer')) {
+            if (preg_match('/"(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+[^"]*(\/raydis-log-viewer|\/raytech-log-viewer|\/error-log|\/log-viewer)/i', $line)) {
                 return 'default';
             }
         }
@@ -519,7 +519,7 @@ class LogParser
             return '';
         }
 
-        $redactionConfig = config('raytech-log-viewer.security.redaction', []);
+        $redactionConfig = config('raydis-log-viewer.security.redaction', config('raytech-log-viewer.security.redaction', []));
         $enabled = (bool) ($redactionConfig['enabled'] ?? true);
         if (!$enabled) {
             return $text;

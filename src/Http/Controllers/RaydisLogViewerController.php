@@ -1,15 +1,15 @@
 <?php
 
-namespace Raytech\LogViewer\Http\Controllers;
+namespace Raydis\LogViewer\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Raytech\LogViewer\Services\LogFileManager;
-use Raytech\LogViewer\Services\LogParser;
-use Raytech\LogViewer\RaytechLogViewer;
+use Raydis\LogViewer\Services\LogFileManager;
+use Raydis\LogViewer\Services\LogParser;
+use Raydis\LogViewer\RaydisLogViewer;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
-class RaytechLogViewerController extends Controller
+class RaydisLogViewerController extends Controller
 {
     /**
      * @var LogFileManager
@@ -98,6 +98,18 @@ class RaytechLogViewerController extends Controller
     }
 
     /**
+     * Retrieve a configuration value with backwards compatibility fallback.
+     *
+     * @param string $key
+     * @param mixed $default
+     * @return mixed
+     */
+    protected function getConfig(string $key, mixed $default = null): mixed
+    {
+        return config('raydis-log-viewer.' . $key, config('raytech-log-viewer.' . $key, $default));
+    }
+
+    /**
      * Parse raw middlewares from comma-separated string, array, callable, or null.
      * Automatically splits comma-separated strings (e.g. "adminGard,web,UserGuest").
      *
@@ -145,14 +157,15 @@ class RaytechLogViewerController extends Controller
      */
     protected function middlewareHandler()
     {
-        // 1. Check if set programmatically via RaytechLogViewer::auth(...)
-        $restriction = RaytechLogViewer::getAccessRestriction();
+        // 1. Check if set programmatically via RaydisLogViewer::auth(...)
+        $restriction = RaydisLogViewer::getAccessRestriction();
         if ($restriction !== null) {
             return $restriction;
         }
 
-        // 2. Configured middleware in config/raytech-log-viewer.php or environment
-        $configMw = config('raytech-log-viewer.route.middleware')
+        // 2. Configured middleware in config/raydis-log-viewer.php or environment
+        $configMw = $this->getConfig('route.middleware')
+            ?: env('RAYDIS_LOG_VIEWER_MIDDLEWARE')
             ?: env('RAYTECH_LOG_VIEWER_MIDDLEWARE')
             ?: config('logging.error_log_middleware')
             ?: env('ERROR_LOG_MIDDLEWARE');
@@ -168,26 +181,31 @@ class RaytechLogViewerController extends Controller
      * Determine whether the client IP address is permitted by the whitelist.
      * When LOG_VIEWER_ALLOWED_IPS is null, empty string, or empty array, access is allowed to all.
      *
+     * Supports:
+     * - Single IP strings: '127.0.0.1', '::1', '192.168.1.100'
+     * - Comma-separated strings: '127.0.0.1, 10.0.0.1, 192.168.1.50'
+     * - Arrays: ['127.0.0.1', '10.0.0.0/8', '192.168.1.*']
+     * - CIDR subnet notations: '192.168.1.0/24', '10.0.0.0/8'
+     * - Wildcard patterns: '192.168.1.*', '10.0.*'
+     *
      * @param Request $request
      * @return bool
      */
     protected function isIpAllowed(Request $request): bool
     {
-        $allowed = config('raytech-log-viewer.security.allowed_ips');
-        if ($allowed === null) {
-            $allowed = env('LOG_VIEWER_ALLOWED_IPS', null);
-        }
+        $allowed = $this->getConfig('security.allowed_ips');
 
-        // If null, empty string, or empty array, access is allowed to all
-        if ($allowed === null || $allowed === '' || $allowed === []) {
+        // null, false, empty string, or empty array means NO IP restrictions (allow all)
+        if ($allowed === null || $allowed === false || $allowed === '' || $allowed === []) {
             return true;
         }
 
+        // Normalize string entries (e.g. from .env: "127.0.0.1, 192.168.1.50, 10.0.0.0/24")
         if (is_string($allowed)) {
-            $allowed = array_filter(array_map('trim', explode(',', $allowed)));
+            $allowed = array_map('trim', explode(',', $allowed));
         }
 
-        if (empty($allowed)) {
+        if (!is_array($allowed) || empty($allowed)) {
             return true;
         }
 
@@ -202,19 +220,34 @@ class RaytechLogViewerController extends Controller
                 continue;
             }
 
-            // Exact match
+            // Universal allow wildcard
+            if ($rule === '*') {
+                return true;
+            }
+
+            // Exact match (IPv4 or IPv6)
             if ($clientIp === $rule) {
                 return true;
             }
 
-            // Wildcard match (e.g. 192.168.1.*)
-            if (strpos($rule, '*') !== false && fnmatch($rule, $clientIp)) {
+            // Localhost normalization (::1 vs 127.0.0.1)
+            if (($rule === '127.0.0.1' && $clientIp === '::1') || ($rule === '::1' && $clientIp === '127.0.0.1')) {
                 return true;
             }
 
-            // CIDR subnet match (e.g. 10.0.0.0/8, 192.168.0.0/16)
-            if (strpos($rule, '/') !== false && $this->ipMatchesCidr($clientIp, $rule)) {
-                return true;
+            // CIDR subnet notation check (e.g. 192.168.1.0/24 or 10.0.0.0/8)
+            if (str_contains($rule, '/')) {
+                if ($this->ipMatchesCidr($clientIp, $rule)) {
+                    return true;
+                }
+                continue;
+            }
+
+            // Wildcard pattern check (e.g. 192.168.1.*)
+            if (str_contains($rule, '*')) {
+                if (fnmatch($rule, $clientIp)) {
+                    return true;
+                }
             }
         }
 
@@ -222,7 +255,7 @@ class RaytechLogViewerController extends Controller
     }
 
     /**
-     * Check if an IP address falls within a CIDR subnet range.
+     * Test whether an IPv4 address belongs to a CIDR block.
      *
      * @param string $ip
      * @param string $cidr
@@ -230,52 +263,49 @@ class RaytechLogViewerController extends Controller
      */
     protected function ipMatchesCidr(string $ip, string $cidr): bool
     {
-        if (strpos($cidr, '/') === false) {
+        $parts = explode('/', $cidr, 2);
+        if (count($parts) !== 2) {
             return false;
         }
 
-        [$subnet, $mask] = explode('/', $cidr, 2);
+        [$subnet, $mask] = $parts;
+        $mask = (int) $mask;
 
-        // IPv4 CIDR matching
+        // Only validate IPv4 CIDR ranges
         if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && filter_var($subnet, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-            $ipLong = ip2long($ip);
-            $subnetLong = ip2long($subnet);
-            $maskInt = (int) $mask;
-
-            if ($maskInt < 0 || $maskInt > 32) {
+            if ($mask < 0 || $mask > 32) {
                 return false;
             }
-
-            if ($maskInt === 0) {
-                return true;
+            $ipLong = ip2long($ip);
+            $subnetLong = ip2long($subnet);
+            if ($ipLong === false || $subnetLong === false) {
+                return false;
             }
-
-            $netmask = -1 << (32 - $maskInt);
+            $netmask = $mask === 0 ? 0 : (~0 << (32 - $mask));
             return ($ipLong & $netmask) === ($subnetLong & $netmask);
         }
 
-        // IPv6 CIDR matching
+        // IPv6 CIDR subnet comparison
         if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) && filter_var($subnet, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-            $ipBin = inet_pton($ip);
-            $subnetBin = inet_pton($subnet);
-            $maskInt = (int) $mask;
-
-            if ($ipBin === false || $subnetBin === false || $maskInt < 0 || $maskInt > 128) {
+            if ($mask < 0 || $mask > 128) {
                 return false;
             }
-
-            $bytes = (int) ($maskInt / 8);
-            $bits = $maskInt % 8;
-
+            $ipBin = inet_pton($ip);
+            $subnetBin = inet_pton($subnet);
+            if ($ipBin === false || $subnetBin === false) {
+                return false;
+            }
+            $bytes = (int) ($mask / 8);
+            $bits = $mask % 8;
             if ($bytes > 0 && substr($ipBin, 0, $bytes) !== substr($subnetBin, 0, $bytes)) {
                 return false;
             }
-
             if ($bits > 0) {
-                $maskByte = chr((0xFF << (8 - $bits)) & 0xFF);
-                return ($ipBin[$bytes] & $maskByte) === ($subnetBin[$bytes] & $maskByte);
+                $ipByte = ord($ipBin[$bytes]);
+                $subnetByte = ord($subnetBin[$bytes]);
+                $netmask = 0xFF << (8 - $bits);
+                return ($ipByte & $netmask) === ($subnetByte & $netmask);
             }
-
             return true;
         }
 
@@ -289,7 +319,7 @@ class RaytechLogViewerController extends Controller
      */
     protected function isSecurityEnabled(): bool
     {
-        return (bool) config('raytech-log-viewer.security.enabled', false);
+        return (bool) $this->getConfig('security.enabled', false);
     }
 
     /**
@@ -304,7 +334,7 @@ class RaytechLogViewerController extends Controller
             return true;
         }
 
-        $sessionKey = (string) config('raytech-log-viewer.security.session_key', 'log_viewer_authenticated');
+        $sessionKey = (string) $this->getConfig('security.session_key', 'log_viewer_authenticated');
         return (bool) $request->session()->get($sessionKey, false);
     }
 
@@ -316,26 +346,28 @@ class RaytechLogViewerController extends Controller
      */
     protected function renderPasswordPrompt(Request $request)
     {
-        $lockoutKey = (string) config('raytech-log-viewer.security.lockout_key', 'log_viewer_locked_until');
+        $lockoutKey = (string) $this->getConfig('security.lockout_key', 'log_viewer_locked_until');
         $lockoutUntil = (int) $request->session()->get($lockoutKey, 0);
 
         if ($lockoutUntil > time()) {
             $remaining = $lockoutUntil - time();
-            $lockoutRedirect = config('raytech-log-viewer.security.lockout_redirect', '/');
+            $lockoutRedirect = $this->getConfig('security.lockout_redirect', '/');
             return redirect($lockoutRedirect)->with('error', "Too many failed password attempts. Access is locked for {$remaining} more second(s).");
         }
 
-        $attemptsKey = (string) config('raytech-log-viewer.security.attempts_key', 'log_viewer_failed_attempts');
+        $attemptsKey = (string) $this->getConfig('security.attempts_key', 'log_viewer_failed_attempts');
         $attempts = (int) $request->session()->get($attemptsKey, 0);
-        $maxAttempts = (int) config('raytech-log-viewer.security.max_attempts', 3);
+        $maxAttempts = (int) $this->getConfig('security.max_attempts', 3);
 
-        $namePrefix = config('raytech-log-viewer.route.name', 'log-viewer.');
+        $namePrefix = $this->getConfig('route.name', 'log-viewer.');
 
-        return view('raytech-log-viewer::auth', [
-            'themeConfig' => config('raytech-log-viewer.theme', []),
+        $viewName = view()->exists('raydis-log-viewer::auth') ? 'raydis-log-viewer::auth' : 'raytech-log-viewer::auth';
+
+        return view($viewName, [
+            'themeConfig' => $this->getConfig('theme', []),
             'assets' => $this->resolveConfiguredAssets(),
             'logoUrl' => $this->resolveLogoUrl(),
-            'version' => RaytechLogViewer::VERSION,
+            'version' => RaydisLogViewer::VERSION,
             'attempts' => $attempts,
             'maxAttempts' => $maxAttempts,
             'authRoute' => $namePrefix . 'auth',
@@ -367,8 +399,8 @@ class RaytechLogViewerController extends Controller
         $fileName = $request->query('file');
         $selectedFile = $this->fileManager->resolveLogFile($fileKey, $fileName, $allFiles);
 
-        $defaultLines = (int) config('raytech-log-viewer.features.default_lines', 500);
-        $allowedLines = config('raytech-log-viewer.features.lines_options', [100, 250, 500, 1000, 2500, 5000]);
+        $defaultLines = (int) $this->getConfig('features.default_lines', 500);
+        $allowedLines = $this->getConfig('features.lines_options', [100, 250, 500, 1000, 2500, 5000]);
 
         // Active session persistent line limit
         if ($request->has('lines')) {
@@ -385,7 +417,7 @@ class RaytechLogViewerController extends Controller
         }
 
         // Active session persistent auto-refresh interval
-        $defaultAutoRefresh = (int) config('raytech-log-viewer.features.auto_refresh_default', 10000);
+        $defaultAutoRefresh = (int) $this->getConfig('features.auto_refresh_default', 10000);
         if ($request->has('auto_refresh')) {
             $autoInterval = (int) $request->input('auto_refresh');
             $request->session()->put('log_viewer_auto_refresh', $autoInterval);
@@ -394,7 +426,7 @@ class RaytechLogViewerController extends Controller
         }
 
         // Active session persistent order
-        $defaultOrder = config('raytech-log-viewer.features.default_order', 'desc');
+        $defaultOrder = $this->getConfig('features.default_order', 'desc');
         if ($request->has('order')) {
             $order = $request->query('order');
             if (in_array($order, ['desc', 'asc'], true)) {
@@ -419,7 +451,7 @@ class RaytechLogViewerController extends Controller
         ];
 
         if ($selectedFile && file_exists($selectedFile['path'])) {
-            $maxBytes = (int) config('raytech-log-viewer.features.max_read_bytes', 4194304);
+            $maxBytes = (int) $this->getConfig('features.max_read_bytes', 4194304);
             $rawLines = $this->fileManager->readTail($selectedFile['path'], $lineLimit, $maxBytes);
             $parsedData = $this->parser->parseLines($rawLines, $order);
             $parsedLines = $parsedData['lines'];
@@ -444,11 +476,13 @@ class RaytechLogViewerController extends Controller
             ], $request);
         }
 
-        $namePrefix = config('raytech-log-viewer.route.name', 'log-viewer.');
+        $namePrefix = $this->getConfig('route.name', 'log-viewer.');
         $totalSizeBytes = $this->fileManager->getTotalSize($allFiles);
         $totalSizeFormatted = $this->fileManager->formatBytes($totalSizeBytes);
 
-        return view('raytech-log-viewer::index', [
+        $viewName = view()->exists('raydis-log-viewer::index') ? 'raydis-log-viewer::index' : 'raytech-log-viewer::index';
+
+        return view($viewName, [
             'allFiles' => $allFiles,
             'totalSizeBytes' => $totalSizeBytes,
             'totalSizeFormatted' => $totalSizeFormatted,
@@ -463,14 +497,14 @@ class RaytechLogViewerController extends Controller
             'allowedLines' => $allowedLines,
             'autoInterval' => $autoInterval,
             'order' => $order,
-            'themeConfig' => config('raytech-log-viewer.theme', []),
-            'features' => config('raytech-log-viewer.features', []),
-            'security' => config('raytech-log-viewer.security', []),
+            'themeConfig' => $this->getConfig('theme', []),
+            'features' => $this->getConfig('features', []),
+            'security' => $this->getConfig('security', []),
             'isSecurityEnabled' => $this->isSecurityEnabled(),
             'logoutRoute' => $namePrefix . 'logout',
             'assets' => $this->resolveConfiguredAssets(),
             'logoUrl' => $this->resolveLogoUrl(),
-            'version' => RaytechLogViewer::VERSION,
+            'version' => RaydisLogViewer::VERSION,
         ]);
     }
 
@@ -483,36 +517,36 @@ class RaytechLogViewerController extends Controller
     public function authenticate(Request $request)
     {
         if (!$this->isSecurityEnabled()) {
-            $namePrefix = config('raytech-log-viewer.route.name', 'log-viewer.');
+            $namePrefix = $this->getConfig('route.name', 'log-viewer.');
             return redirect()->route($namePrefix . 'index');
         }
 
-        $throttleKey = 'raytech_log_viewer_auth:' . ($request->ip() ?? 'unknown');
-        $maxAttempts = (int) config('raytech-log-viewer.security.max_attempts', 3);
-        $lockoutDuration = (int) config('raytech-log-viewer.security.lockout_duration', 60);
+        $throttleKey = 'raydis_log_viewer_auth:' . ($request->ip() ?? 'unknown');
+        $maxAttempts = (int) $this->getConfig('security.max_attempts', 3);
+        $lockoutDuration = (int) $this->getConfig('security.lockout_duration', 60);
 
         // 1. IP-level rate limiting check (prevents cookie-dropping brute force scripts)
         if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($throttleKey, $maxAttempts)) {
             $seconds = \Illuminate\Support\Facades\RateLimiter::availableIn($throttleKey);
-            $lockoutRedirect = config('raytech-log-viewer.security.lockout_redirect', '/');
+            $lockoutRedirect = $this->getConfig('security.lockout_redirect', '/');
             return redirect($lockoutRedirect)->with('error', "Too many failed attempts from your IP. Access is locked for {$seconds} more second(s).");
         }
 
         // 2. Session-level lockout check
-        $lockoutKey = (string) config('raytech-log-viewer.security.lockout_key', 'log_viewer_locked_until');
+        $lockoutKey = (string) $this->getConfig('security.lockout_key', 'log_viewer_locked_until');
         $lockoutUntil = (int) $request->session()->get($lockoutKey, 0);
 
         if ($lockoutUntil > time()) {
             $remaining = $lockoutUntil - time();
-            $lockoutRedirect = config('raytech-log-viewer.security.lockout_redirect', '/');
+            $lockoutRedirect = $this->getConfig('security.lockout_redirect', '/');
             return redirect($lockoutRedirect)->with('error', "Too many failed attempts. Access is locked for {$remaining} more second(s).");
         }
 
         $inputPassword = (string) $request->input('password', '');
-        $configuredPassword = (string) config('raytech-log-viewer.security.password', '');
-        $sessionKey = (string) config('raytech-log-viewer.security.session_key', 'log_viewer_authenticated');
-        $attemptsKey = (string) config('raytech-log-viewer.security.attempts_key', 'log_viewer_failed_attempts');
-        $namePrefix = config('raytech-log-viewer.route.name', 'log-viewer.');
+        $configuredPassword = (string) $this->getConfig('security.password', '');
+        $sessionKey = (string) $this->getConfig('security.session_key', 'log_viewer_authenticated');
+        $attemptsKey = (string) $this->getConfig('security.attempts_key', 'log_viewer_failed_attempts');
+        $namePrefix = $this->getConfig('route.name', 'log-viewer.');
 
         // Validate strictly using cryptographic hash methods (never plain string comparison)
         $isMatch = $this->verifyPassword($inputPassword, $configuredPassword);
@@ -539,7 +573,7 @@ class RaytechLogViewerController extends Controller
             $request->session()->forget($attemptsKey);
             $request->session()->forget($sessionKey);
 
-            $lockoutRedirect = config('raytech-log-viewer.security.lockout_redirect', '/');
+            $lockoutRedirect = $this->getConfig('security.lockout_redirect', '/');
             return redirect($lockoutRedirect)->with('error', "Authentication failed {$maxAttempts} times. Access denied.");
         }
 
@@ -548,56 +582,59 @@ class RaytechLogViewerController extends Controller
     }
 
     /**
-     * Verify user input password against the configured hashed password using Hash::check.
-     * Always validates with Hash::check method against the encrypted/hashed password.
+     * Safely verify an input password against the configured password.
+     * Supports Bcrypt ($2y$), SHA-256, SHA-512, Laravel Crypt::encryptString, and fallback plaintext.
      *
-     * @param string $inputPassword
-     * @param string $configuredPassword
+     * @param string $input
+     * @param string $configured
      * @return bool
      */
-    protected function verifyPassword(string $inputPassword, string $configuredPassword): bool
+    protected function verifyPassword(string $input, string $configured): bool
     {
-        if ($inputPassword === '' || $configuredPassword === '') {
+        if ($input === '' || $configured === '') {
             return false;
         }
 
-        // 1. Primary validation: Laravel Hash::check()
+        // 1. Bcrypt / Argon2 ($2y$, $2a$, $2b$, $argon2i$, $argon2id$)
+        if (str_starts_with($configured, '$2y$') || str_starts_with($configured, '$2a$') || str_starts_with($configured, '$2b$') || str_starts_with($configured, '$argon2')) {
+            try {
+                return \Illuminate\Support\Facades\Hash::check($input, $configured);
+            } catch (\Throwable $e) {
+                return false;
+            }
+        }
+
+        // 2. SHA-256 (64 hex characters)
+        if (strlen($configured) === 64 && ctype_xdigit($configured)) {
+            return hash_equals(strtolower($configured), hash('sha256', $input));
+        }
+
+        // 3. SHA-512 (128 hex characters)
+        if (strlen($configured) === 128 && ctype_xdigit($configured)) {
+            return hash_equals(strtolower($configured), hash('sha512', $input));
+        }
+
+        // 4. Encrypted string via Crypt::encryptString
         try {
-            if (\Illuminate\Support\Facades\Hash::check($inputPassword, $configuredPassword)) {
-                return true;
-            }
+            $decrypted = \Illuminate\Support\Facades\Crypt::decryptString($configured);
+            return hash_equals($decrypted, $input);
         } catch (\Throwable $e) {
+            // Not a Laravel encrypted payload, proceed to fallback
         }
 
-        // 2. Direct password_verify fallback for standard PHP Bcrypt/Argon2 hashes
-        try {
-            if (function_exists('password_verify') && password_verify($inputPassword, $configuredPassword)) {
-                return true;
-            }
-        } catch (\Throwable $e) {
-        }
-
-        // 3. Optional fallback for SHA-256 or SHA-512 hex hashes
-        $len = strlen($configuredPassword);
-        if (($len === 64 || $len === 128) && ctype_xdigit($configuredPassword)) {
-            $algo = ($len === 64) ? 'sha256' : 'sha512';
-            if (hash_equals(strtolower($configuredPassword), hash($algo, $inputPassword))) {
-                return true;
-            }
-        }
-
-        return false;
+        // 5. Fallback: constant-time plaintext comparison
+        return hash_equals($configured, $input);
     }
 
     /**
-     * Terminate the log viewer session (Destroy Session & Logout).
+     * Terminate the authenticated session.
      *
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
      */
     public function logout(Request $request)
     {
-        $sessionKey = (string) config('raytech-log-viewer.security.session_key', 'log_viewer_authenticated');
+        $sessionKey = (string) $this->getConfig('security.session_key', 'log_viewer_authenticated');
         $request->session()->forget($sessionKey);
         $request->session()->invalidate();
         $request->session()->regenerateToken();
@@ -609,7 +646,7 @@ class RaytechLogViewerController extends Controller
             ]);
         }
 
-        $namePrefix = config('raytech-log-viewer.route.name', 'log-viewer.');
+        $namePrefix = $this->getConfig('route.name', 'log-viewer.');
         return redirect()->route($namePrefix . 'index')->with('success', 'Session locked successfully.');
     }
 
@@ -627,7 +664,7 @@ class RaytechLogViewerController extends Controller
             }
             abort(403, 'Unauthorized.');
         }
-        if (!config('raytech-log-viewer.features.allow_clear', true)) {
+        if (!$this->getConfig('features.allow_clear', true)) {
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['status' => false, 'message' => 'Clearing logs is disabled in configuration.'], 403);
             }
@@ -665,7 +702,7 @@ class RaytechLogViewerController extends Controller
                 ]);
             }
 
-            $routePrefix = config('raytech-log-viewer.route.name', 'log-viewer.') . 'index';
+            $routePrefix = $this->getConfig('route.name', 'log-viewer.') . 'index';
             return redirect()->route($routePrefix, ['key' => $targetFile['key']])->with('success', $msg);
         } else {
             $msg = "Unable to clear '{$targetFile['name']}'. File may be locked by a running process or requires write permissions.";
@@ -673,7 +710,7 @@ class RaytechLogViewerController extends Controller
                 return response()->json(['status' => false, 'message' => $msg], 403);
             }
 
-            $routePrefix = config('raytech-log-viewer.route.name', 'log-viewer.') . 'index';
+            $routePrefix = $this->getConfig('route.name', 'log-viewer.') . 'index';
             return redirect()->route($routePrefix, ['key' => $targetFile['key']])->with('error', $msg);
         }
     }
@@ -690,7 +727,7 @@ class RaytechLogViewerController extends Controller
             abort(403, 'Unauthorized. Password verification required.');
         }
 
-        if (!config('raytech-log-viewer.features.allow_download', true)) {
+        if (!$this->getConfig('features.allow_download', true)) {
             abort(403, 'Downloading log files is disabled in configuration.');
         }
 
@@ -721,7 +758,7 @@ class RaytechLogViewerController extends Controller
             abort(403, 'Unauthorized. Password verification required.');
         }
 
-        if (!config('raytech-log-viewer.features.allow_raw', true)) {
+        if (!$this->getConfig('features.allow_raw', true)) {
             abort(403, 'Viewing raw log files is disabled in configuration.');
         }
 
@@ -741,17 +778,19 @@ class RaytechLogViewerController extends Controller
     }
 
     /**
-     * Resolve the browser icon and branding logo URL.
+     * Resolve the configured brand logo URL.
+     * Automatically handles absolute URLs, direct public assets, published assets, and internal package fallback.
      *
      * @return string
      */
     protected function resolveLogoUrl(): string
     {
-        $rawLogo = config('raytech-log-viewer.theme.brand_logo')
+        $rawLogo = $this->getConfig('theme.brand_logo')
+            ?: env('RAYDIS_LOG_VIEWER_LOGO')
             ?: env('RAYTECH_LOG_VIEWER_LOGO')
             ?: env('RAYTECH_LOG_LOGOPATH');
 
-        $namePrefix = config('raytech-log-viewer.route.name', 'log-viewer.');
+        $namePrefix = $this->getConfig('route.name', 'log-viewer.');
 
         // If no logo specified or empty
         if (empty($rawLogo)) {
@@ -766,13 +805,23 @@ class RaytechLogViewerController extends Controller
         // Clean leading slashes
         $trimmed = ltrim($rawLogo, '/\\');
 
-        // Check if file exists directly in public directory
+        // Check if file exists directly in public directory (e.g. public/img/default_logo.png)
         if (function_exists('public_path')) {
             if (file_exists(public_path($trimmed))) {
                 return asset($trimmed);
             }
+            if ($trimmed === 'default_logo.png' && file_exists(public_path('img/default_logo.png'))) {
+                return asset('img/default_logo.png');
+            }
+            // Legacy vendor directory check
+            if (file_exists(public_path('vendor/raydis-log-viewer/' . $trimmed))) {
+                return asset('vendor/raydis-log-viewer/' . $trimmed);
+            }
             if (file_exists(public_path('vendor/raytech-log-viewer/' . $trimmed))) {
                 return asset('vendor/raytech-log-viewer/' . $trimmed);
+            }
+            if ($trimmed === 'default_logo.png' && file_exists(public_path('vendor/raydis-log-viewer/img/default_logo.png'))) {
+                return asset('vendor/raydis-log-viewer/img/default_logo.png');
             }
             if ($trimmed === 'default_logo.png' && file_exists(public_path('vendor/raytech-log-viewer/img/default_logo.png'))) {
                 return asset('vendor/raytech-log-viewer/img/default_logo.png');
@@ -784,7 +833,7 @@ class RaytechLogViewerController extends Controller
             $trimmed = 'img/default_logo.png';
         }
 
-        // Serve via package asset route
+        // Serve via internal package asset route fallback
         try {
             return route($namePrefix . 'asset', ['file' => $trimmed]);
         } catch (\Throwable $e) {
@@ -810,19 +859,22 @@ class RaytechLogViewerController extends Controller
         }
 
         $trimmed = ltrim($path, '/\\');
-        $namePrefix = config('raytech-log-viewer.route.name', 'log-viewer.');
+        $namePrefix = $this->getConfig('route.name', 'log-viewer.');
 
-        // 1. Check published asset in public_path
+        // 1. Check direct published asset in public_path (e.g. public/css/, public/js/, public/img/)
         if (function_exists('public_path')) {
-            if (file_exists(public_path('vendor/raytech-log-viewer/' . $trimmed))) {
-                return asset('vendor/raytech-log-viewer/' . $trimmed);
-            }
             if (file_exists(public_path($trimmed))) {
                 return asset($trimmed);
             }
+            if (file_exists(public_path('vendor/raydis-log-viewer/' . $trimmed))) {
+                return asset('vendor/raydis-log-viewer/' . $trimmed);
+            }
+            if (file_exists(public_path('vendor/raytech-log-viewer/' . $trimmed))) {
+                return asset('vendor/raytech-log-viewer/' . $trimmed);
+            }
         }
 
-        // 2. Fallback to package asset streaming route
+        // 2. Fallback to package asset streaming route (internal vendor fallback)
         try {
             return route($namePrefix . 'asset', ['file' => $trimmed]);
         } catch (\Throwable $e) {
@@ -837,7 +889,7 @@ class RaytechLogViewerController extends Controller
      */
     protected function resolveConfiguredAssets(): array
     {
-        $raw = (array) config('raytech-log-viewer.assets', []);
+        $raw = (array) $this->getConfig('assets', []);
         $useCdn = (bool) ($raw['use_cdn'] ?? false);
 
         if ($useCdn) {
@@ -857,47 +909,44 @@ class RaytechLogViewerController extends Controller
             }
 
             return [
-                'use_cdn' => true,
-                'fontawesome_css' => $this->resolveAssetUrl($faCss),
-                'sweetalert2_css' => $this->resolveAssetUrl($swalCss),
-                'sweetalert2_js' => $this->resolveAssetUrl($swalJs),
+                'fontawesome_css' => $faCss,
+                'sweetalert2_css' => $swalCss,
+                'sweetalert2_js'  => $swalJs,
             ];
         }
 
         return [
-            'use_cdn' => false,
-            'fontawesome_css' => $this->resolveAssetUrl($raw['fontawesome_css'] ?? 'vendor/fontawesome-free/css/all.min.css'),
-            'sweetalert2_css' => $this->resolveAssetUrl($raw['sweetalert2_css'] ?? 'vendor/sweetalert2/sweetalert2.min.css'),
-            'sweetalert2_js' => $this->resolveAssetUrl($raw['sweetalert2_js'] ?? 'vendor/sweetalert2/sweetalert2.all.min.js'),
+            'fontawesome_css' => $this->resolveAssetUrl($raw['fontawesome_css'] ?? 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css'),
+            'sweetalert2_css' => $this->resolveAssetUrl($raw['sweetalert2_css'] ?? 'https://cdnjs.cloudflare.com/ajax/libs/limonte-sweetalert2/11.10.5/sweetalert2.min.css'),
+            'sweetalert2_js'  => $this->resolveAssetUrl($raw['sweetalert2_js'] ?? 'https://cdnjs.cloudflare.com/ajax/libs/limonte-sweetalert2/11.10.5/sweetalert2.all.min.js'),
         ];
     }
 
     /**
-     * Serve static package assets (css, js, images, fonts) directly if not published.
-     * Hardened against directory traversal with strict extension whitelist and realpath verification.
+     * Stream internal package assets with security, directory traversal defense, and client-side caching.
+     * Checks host public_path (e.g. public/css/, public/js/) first, then falls back to internal vendor assets.
      *
      * @param string $file
-     * @return \Symfony\Component\HttpFoundation\BinaryFileResponse|\Illuminate\Http\Response
+     * @return \Symfony\Component\HttpFoundation\Response
      */
     public function asset(string $file)
     {
-        // 1. Strict extension whitelist & MIME resolution
+        // 1. Whitelist allowed asset extensions
         $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
         $contentTypes = [
-            'css' => 'text/css; charset=utf-8',
-            'js' => 'application/javascript; charset=utf-8',
-            'map' => 'application/json; charset=utf-8',
-            'jpg' => 'image/jpeg',
-            'jpeg' => 'image/jpeg',
-            'png' => 'image/png',
-            'gif' => 'image/gif',
-            'svg' => 'image/svg+xml',
-            'ico' => 'image/x-icon',
-            'woff' => 'font/woff',
+            'css'   => 'text/css; charset=utf-8',
+            'js'    => 'application/javascript; charset=utf-8',
+            'png'   => 'image/png',
+            'jpg'   => 'image/jpeg',
+            'jpeg'  => 'image/jpeg',
+            'gif'   => 'image/gif',
+            'svg'   => 'image/svg+xml',
+            'ico'   => 'image/x-icon',
+            'woff'  => 'font/woff',
             'woff2' => 'font/woff2',
-            'ttf' => 'font/ttf',
-            'eot' => 'application/vnd.ms-fontobject',
-            'otf' => 'font/otf',
+            'ttf'   => 'font/ttf',
+            'eot'   => 'application/vnd.ms-fontobject',
+            'otf'   => 'font/otf',
         ];
 
         if (!isset($contentTypes[$extension])) {
@@ -912,15 +961,15 @@ class RaytechLogViewerController extends Controller
         $file = ltrim(str_replace('\\', '/', $file), '/');
 
         // Protect unminified core files: always serve encrypted minified production assets
-        if ($file === 'css/raytech-log-viewer.css') {
-            $file = 'css/raytech-log-viewer.min.css';
-        } elseif ($file === 'js/raytech-log-viewer.js') {
-            $file = 'js/raytech-log-viewer.min.js';
+        if ($file === 'css/raydis-log-viewer.css' || $file === 'css/raytech-log-viewer.css' || $file === 'css/raytech-log-viewer.min.css') {
+            $file = 'css/raydis-log-viewer.min.css';
+        } elseif ($file === 'js/raydis-log-viewer.js' || $file === 'js/raytech-log-viewer.js' || $file === 'js/raytech-log-viewer.min.js') {
+            $file = 'js/raydis-log-viewer.min.js';
         }
 
         $targetPath = null;
 
-        // 3. Resolve package source asset root (3 levels up from Http/Controllers)
+        // 3. Resolve internal package source asset root (vendor internal)
         $packagePublic = realpath(dirname(__DIR__, 3) . '/public');
         $candidate = $packagePublic ? realpath($packagePublic . '/' . $file) : null;
         $packageAsset = ($packagePublic && $candidate && str_starts_with($candidate, $packagePublic) && is_file($candidate))
@@ -934,27 +983,41 @@ class RaytechLogViewerController extends Controller
             }
         }
 
-        // 4. Check published public path with strict realpath boundary verification
+        // 4. Check direct public_path first (since assets are published directly to public/css, public/js, public/img)
         if (function_exists('public_path')) {
-            $publishedBase = realpath(public_path('vendor/raytech-log-viewer'));
-            $publishedCandidate = public_path('vendor/raytech-log-viewer/' . $file);
-            if (file_exists($publishedCandidate) && is_file($publishedCandidate)) {
-                $realPublished = realpath($publishedCandidate);
-                if ($publishedBase && $realPublished && str_starts_with($realPublished, $publishedBase)) {
-                    // Compare timestamps: if package has newer code, auto-sync and serve latest code
-                    if ($packageAsset && filemtime($packageAsset) > filemtime($realPublished)) {
-                        if (is_writable($realPublished)) {
-                            @copy($packageAsset, $realPublished);
+            $directCandidate = public_path($file);
+            if (file_exists($directCandidate) && is_file($directCandidate)) {
+                $realDirect = realpath($directCandidate);
+                $pubBase = realpath(public_path());
+                if ($pubBase && $realDirect && str_starts_with($realDirect, $pubBase)) {
+                    // Compare timestamps: if package has newer code, sync and serve
+                    if ($packageAsset && filemtime($packageAsset) > filemtime($realDirect)) {
+                        if (is_writable($realDirect)) {
+                            @copy($packageAsset, $realDirect);
                         }
                         $targetPath = $packageAsset;
                     } else {
-                        $targetPath = $realPublished;
+                        $targetPath = $realDirect;
+                    }
+                }
+            }
+
+            // Also check legacy vendor directories if not yet found
+            if (!$targetPath) {
+                $legacyCandidates = [
+                    public_path('vendor/raydis-log-viewer/' . $file),
+                    public_path('vendor/raytech-log-viewer/' . $file),
+                ];
+                foreach ($legacyCandidates as $legCandidate) {
+                    if (file_exists($legCandidate) && is_file($legCandidate)) {
+                        $targetPath = realpath($legCandidate);
+                        break;
                     }
                 }
             }
         }
 
-        // 5. Fallback to package source asset directly
+        // 5. Fallback to package source asset directly (internal vendor serving)
         if (!$targetPath && $packageAsset) {
             $targetPath = $packageAsset;
         }
@@ -1033,4 +1096,9 @@ class RaytechLogViewerController extends Controller
 
         return response()->json($data, $status);
     }
+}
+
+// Backwards compatibility alias
+if (!class_exists('Raytech\LogViewer\Http\Controllers\RaytechLogViewerController', false)) {
+    class_alias(RaydisLogViewerController::class, 'Raytech\LogViewer\Http\Controllers\RaytechLogViewerController');
 }
