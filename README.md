@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/raydis/log-viewer"><img src="https://img.shields.io/badge/version-1.4.0-brightgreen.svg" alt="Version"></a>
+  <a href="https://github.com/raydis/log-viewer"><img src="https://img.shields.io/badge/version-1.4.1-brightgreen.svg" alt="Version"></a>
   <a href="https://packagist.org/packages/raydis/raydis-log-viewer"><img src="https://img.shields.io/badge/packagist-raydis%2Fraydis--log--viewer-orange.svg" alt="Packagist"></a>
   <a href="https://php.net"><img src="https://img.shields.io/badge/php-%3E%3D8.0-8892BF.svg" alt="PHP Version"></a>
   <a href="https://laravel.com"><img src="https://img.shields.io/badge/laravel-%3E%3D8.0-FF2D20.svg" alt="Laravel"></a>
@@ -175,15 +175,15 @@ php artisan raydis-log-viewer:install --force
 
 ### What Gets Published?
 - `config/raydis-log-viewer.php` — Main configuration file.
-- `public/css/raydis-log-viewer.min.css` — Minified production stylesheet.
-- `public/js/raydis-log-viewer.min.js` — High-speed obfuscated client script.
-- `public/img/default_logo.png` — Default logo branding image.
+- `public/raydis/css/raydis-log-viewer.min.css` — Minified production stylesheet.
+- `public/raydis/js/raydis-log-viewer.min.js` — High-speed obfuscated client script.
+- `public/raydis/img/default_logo.png` — Default logo branding image.
 
-> 💡 **Clean Asset Publishing (No `public/vendor` Directory)**:
-> Assets are published directly into `public/css/`, `public/js/`, and `public/img/` without creating a nested `public/vendor/` folder.
+> 💡 **Dedicated `public/raydis` Directory**:
+> Assets are published cleanly into your application's `public/raydis/` directory (`public/raydis/css/`, `public/raydis/js/`, `public/raydis/img/`). This keeps your main `public/` directory organized and prevents any conflicts with your host application's styles or scripts.
 > 
 > 🐳 **Docker & Container Ready (Internal Vendor Serving)**:
-> In Docker containers, CI/CD pipelines, or live production environments, **publishing assets is completely optional**. If assets have not been published to the host `public/` directory, Raydis Log Viewer automatically streams assets internally directly from the package's internal `vendor/` source with HTTP 304 caching and ETag headers. Everything works right out of the box!
+> In Docker containers, CI/CD pipelines, or live production environments, **publishing assets is completely optional**. If assets have not been published to the host `public/raydis/` directory, Raydis Log Viewer automatically streams assets internally directly from the package's internal `vendor/` source with HTTP 304 caching and ETag headers. Everything works right out of the box!
 
 ---
 
@@ -339,7 +339,7 @@ LOG_VIEWER_MIDDLEWARE=web
 LOG_VIEWER_THEME=light
 LOG_VIEWER_PRIMARY_COLOR="#1f6feb"
 LOG_VIEWER_TITLE="Raydis Log Viewer"
-LOG_VIEWER_LOGO="img/default_logo.png"
+LOG_VIEWER_LOGO="raydis/img/default_logo.png"
 LOG_VIEWER_SHOW_BACK_BUTTON=true
 LOG_VIEWER_BACK_URL="/"
 LOG_VIEWER_BACK_URL_NAME="Back To Home"
@@ -402,7 +402,7 @@ LOG_VIEWER_REDACTION_ENABLED=true
 | `LOG_VIEWER_THEME` | `light` | Default theme mode (`light` or `dark`) |
 | `LOG_VIEWER_PRIMARY_COLOR` | `#1f6feb` | Primary accent color for buttons and badges |
 | `LOG_VIEWER_TITLE` | `Raydis Log Viewer` | Browser tab title and topbar heading |
-| `LOG_VIEWER_LOGO` | `img/default_logo.png` | Logo path (used for header and favicon) |
+| `LOG_VIEWER_LOGO` | `raydis/img/default_logo.png` | Logo path (used for header and favicon) |
 | `LOG_VIEWER_SHOW_BACK_BUTTON` | `true` | Show or hide the "Back to App" button |
 | `LOG_VIEWER_BACK_URL` | `/` | Destination URL when clicking the back button |
 | `LOG_VIEWER_BACK_URL_NAME` | `Back To Home` | Label text on the back button |

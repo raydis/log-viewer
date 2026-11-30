@@ -54,7 +54,7 @@ return [
         'primary_color' => env('LOG_VIEWER_PRIMARY_COLOR', '#1f6feb'),
         'title' => env('LOG_VIEWER_TITLE', 'Log Viewer'),
         'brand_name' => env('APP_NAME', 'Raydis'),
-        'brand_logo' => env('LOG_VIEWER_LOGO', 'img/default_logo.png'),
+        'brand_logo' => env('LOG_VIEWER_LOGO', 'raydis/img/default_logo.png'),
         'back_url' => env('LOG_VIEWER_BACK_URL', '/'),
         'back_url_name' => env('LOG_VIEWER_BACK_URL_NAME', 'Back To Home'),
         'show_back_button' => env('LOG_VIEWER_SHOW_BACK_BUTTON', true),

@@ -805,8 +805,14 @@ class RaydisLogViewerController extends Controller
         // Clean leading slashes
         $trimmed = ltrim($rawLogo, '/\\');
 
-        // Check if file exists directly in public directory (e.g. public/img/default_logo.png)
+        // Check if file exists in public/raydis/ or direct public/
         if (function_exists('public_path')) {
+            if (file_exists(public_path('raydis/' . $trimmed))) {
+                return asset('raydis/' . $trimmed);
+            }
+            if (($trimmed === 'default_logo.png' || $trimmed === 'img/default_logo.png') && file_exists(public_path('raydis/img/default_logo.png'))) {
+                return asset('raydis/img/default_logo.png');
+            }
             if (file_exists(public_path($trimmed))) {
                 return asset($trimmed);
             }
@@ -828,8 +834,8 @@ class RaydisLogViewerController extends Controller
             }
         }
 
-        // Standardize default_logo.png to img/default_logo.png
-        if ($trimmed === 'default_logo.png') {
+        // Standardize logo path for internal package streaming fallback
+        if ($trimmed === 'default_logo.png' || $trimmed === 'raydis/img/default_logo.png') {
             $trimmed = 'img/default_logo.png';
         }
 
@@ -861,8 +867,11 @@ class RaydisLogViewerController extends Controller
         $trimmed = ltrim($path, '/\\');
         $namePrefix = $this->getConfig('route.name', 'log-viewer.');
 
-        // 1. Check direct published asset in public_path (e.g. public/css/, public/js/, public/img/)
+        // 1. Check direct published asset in public/raydis/ or public/
         if (function_exists('public_path')) {
+            if (file_exists(public_path('raydis/' . $trimmed))) {
+                return asset('raydis/' . $trimmed);
+            }
             if (file_exists(public_path($trimmed))) {
                 return asset($trimmed);
             }
@@ -983,34 +992,28 @@ class RaydisLogViewerController extends Controller
             }
         }
 
-        // 4. Check direct public_path first (since assets are published directly to public/css, public/js, public/img)
+        // 4. Check published public/raydis/ first, then direct public/
         if (function_exists('public_path')) {
-            $directCandidate = public_path($file);
-            if (file_exists($directCandidate) && is_file($directCandidate)) {
-                $realDirect = realpath($directCandidate);
-                $pubBase = realpath(public_path());
-                if ($pubBase && $realDirect && str_starts_with($realDirect, $pubBase)) {
-                    // Compare timestamps: if package has newer code, sync and serve
-                    if ($packageAsset && filemtime($packageAsset) > filemtime($realDirect)) {
-                        if (is_writable($realDirect)) {
-                            @copy($packageAsset, $realDirect);
-                        }
-                        $targetPath = $packageAsset;
-                    } else {
-                        $targetPath = $realDirect;
-                    }
-                }
-            }
+            $candidates = [
+                public_path('raydis/' . $file),
+                public_path($file),
+                public_path('vendor/raydis-log-viewer/' . $file),
+                public_path('vendor/raytech-log-viewer/' . $file),
+            ];
 
-            // Also check legacy vendor directories if not yet found
-            if (!$targetPath) {
-                $legacyCandidates = [
-                    public_path('vendor/raydis-log-viewer/' . $file),
-                    public_path('vendor/raytech-log-viewer/' . $file),
-                ];
-                foreach ($legacyCandidates as $legCandidate) {
-                    if (file_exists($legCandidate) && is_file($legCandidate)) {
-                        $targetPath = realpath($legCandidate);
+            foreach ($candidates as $candidatePath) {
+                if (file_exists($candidatePath) && is_file($candidatePath)) {
+                    $realCandidate = realpath($candidatePath);
+                    $pubBase = realpath(public_path());
+                    if ($pubBase && $realCandidate && str_starts_with($realCandidate, $pubBase)) {
+                        if ($packageAsset && filemtime($packageAsset) > filemtime($realCandidate)) {
+                            if (is_writable($realCandidate)) {
+                                @copy($packageAsset, $realCandidate);
+                            }
+                            $targetPath = $packageAsset;
+                        } else {
+                            $targetPath = $realCandidate;
+                        }
                         break;
                     }
                 }

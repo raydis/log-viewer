@@ -46,7 +46,7 @@ class UpdateCommand extends Command
             '--tag' => 'raydis-log-viewer-assets',
             '--force' => true,
         ]);
-        $this->line('✅ Assets (CSS, JS, logo) updated in <fg=cyan>public/css/, public/js/, public/img/</>');
+        $this->line('✅ Assets (CSS, JS, logo) updated in <fg=cyan>public/raydis/css/, public/raydis/js/, public/raydis/img/</>');
 
         // 2. Update Configuration if requested
         if ($this->option('config') || $this->option('all')) {

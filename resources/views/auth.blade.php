@@ -15,9 +15,11 @@
         <link rel="stylesheet" href="{{ $assets['fontawesome_css'] }}">
     @endif
     @php
-        $authCssUrl = (function_exists('public_path') && file_exists(public_path('css/raydis-log-viewer.min.css')))
-            ? asset('css/raydis-log-viewer.min.css')
-            : route($assetRoute, ['file' => 'css/raydis-log-viewer.min.css']);
+        $authCssUrl = (function_exists('public_path') && file_exists(public_path('raydis/css/raydis-log-viewer.min.css')))
+            ? asset('raydis/css/raydis-log-viewer.min.css')
+            : ((function_exists('public_path') && file_exists(public_path('css/raydis-log-viewer.min.css')))
+                ? asset('css/raydis-log-viewer.min.css')
+                : route($assetRoute, ['file' => 'css/raydis-log-viewer.min.css']));
     @endphp
     <link rel="stylesheet" href="{{ $authCssUrl }}?v={{ $version }}">
 

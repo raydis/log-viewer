@@ -57,7 +57,7 @@ class InstallCommand extends Command
         $this->info('✅ Raydis Log Viewer installed successfully!');
         $this->line("📍 Access URL: <fg=cyan>{$url}</>");
         $this->line('⚙️  Config File: <fg=yellow>config/raydis-log-viewer.php</>');
-        $this->line('🎨 Published Assets: <fg=yellow>public/css/, public/js/, public/img/</>');
+        $this->line('🎨 Published Assets: <fg=yellow>public/raydis/css/, public/raydis/js/, public/raydis/img/</>');
         $this->newLine();
         $this->line('⭐ <fg=yellow>Love Raydis Log Viewer? Please give us a star on GitHub:</> <fg=cyan>https://github.com/raydis/log-viewer</>');
         $this->newLine();

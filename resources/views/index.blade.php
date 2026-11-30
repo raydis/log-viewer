@@ -27,13 +27,17 @@
 
     @php
         $routeNamePrefix = config('raydis-log-viewer.route.name', config('raytech-log-viewer.route.name', 'log-viewer.'));
-        $cssUrl = (function_exists('public_path') && file_exists(public_path('css/raydis-log-viewer.min.css')))
+        $cssUrl = (function_exists('public_path') && file_exists(public_path('raydis/css/raydis-log-viewer.min.css')))
+            ? asset('raydis/css/raydis-log-viewer.min.css')
+            : ((function_exists('public_path') && file_exists(public_path('css/raydis-log-viewer.min.css')))
             ? asset('css/raydis-log-viewer.min.css')
             : ((function_exists('public_path') && file_exists(public_path('vendor/raydis-log-viewer/css/raydis-log-viewer.min.css')))
                 ? asset('vendor/raydis-log-viewer/css/raydis-log-viewer.min.css')
                 : route($routeNamePrefix . 'asset', ['file' => 'css/raydis-log-viewer.min.css']));
 
-        $jsUrl = (function_exists('public_path') && file_exists(public_path('js/raydis-log-viewer.min.js')))
+        $jsUrl = (function_exists('public_path') && file_exists(public_path('raydis/js/raydis-log-viewer.min.js')))
+            ? asset('raydis/js/raydis-log-viewer.min.js')
+            : ((function_exists('public_path') && file_exists(public_path('js/raydis-log-viewer.min.js')))
             ? asset('js/raydis-log-viewer.min.js')
             : ((function_exists('public_path') && file_exists(public_path('vendor/raydis-log-viewer/js/raydis-log-viewer.min.js')))
                 ? asset('vendor/raydis-log-viewer/js/raydis-log-viewer.min.js')

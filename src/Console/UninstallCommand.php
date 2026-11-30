@@ -46,17 +46,27 @@ class UninstallCommand extends Command
             }
         }
 
-        // 1. Remove published assets (direct public/ paths)
+        // 1. Remove published assets (public/raydis/ directory)
         if (function_exists('public_path')) {
+            $raydisPath = public_path('raydis');
+            if (File::exists($raydisPath) || is_link($raydisPath)) {
+                if (is_link($raydisPath)) {
+                    if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
+                        @rmdir($raydisPath);
+                    } else {
+                        @unlink($raydisPath);
+                    }
+                } else {
+                    File::deleteDirectory($raydisPath);
+                }
+                $this->line('🗑️  Removed published assets: <fg=yellow>public/raydis/</>');
+            }
+
             $publishedFiles = [
                 public_path('css/raydis-log-viewer.min.css'),
                 public_path('css/raydis-log-viewer.css'),
-                public_path('css/raytech-log-viewer.min.css'),
-                public_path('css/raytech-log-viewer.css'),
                 public_path('js/raydis-log-viewer.min.js'),
                 public_path('js/raydis-log-viewer.js'),
-                public_path('js/raytech-log-viewer.min.js'),
-                public_path('js/raytech-log-viewer.js'),
                 public_path('img/default_logo.png'),
             ];
 
@@ -68,7 +78,6 @@ class UninstallCommand extends Command
                 }
             }
 
-            // Legacy vendor directory cleanup if present
             $legacyDirs = [
                 public_path('vendor/raydis-log-viewer'),
                 public_path('vendor/raytech-log-viewer'),

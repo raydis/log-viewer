@@ -98,16 +98,16 @@ class RaydisLogViewerServiceProvider extends ServiceProvider
                 __DIR__ . '/../resources/views' => resource_path('views/vendor/raydis-log-viewer'),
             ], 'raytech-log-viewer-views');
 
-            // Assets publishing: Publishes only js, css, img into public/ (NO public/vendor folder)
+            // Assets publishing: Publishes js, css, img into public/raydis/ (NO public/vendor folder)
             $this->publishes([
-                __DIR__ . '/../public/css' => public_path('css'),
-                __DIR__ . '/../public/js'  => public_path('js'),
-                __DIR__ . '/../public/img' => public_path('img'),
+                __DIR__ . '/../public/css' => public_path('raydis/css'),
+                __DIR__ . '/../public/js'  => public_path('raydis/js'),
+                __DIR__ . '/../public/img' => public_path('raydis/img'),
             ], 'raydis-log-viewer-assets');
             $this->publishes([
-                __DIR__ . '/../public/css' => public_path('css'),
-                __DIR__ . '/../public/js'  => public_path('js'),
-                __DIR__ . '/../public/img' => public_path('img'),
+                __DIR__ . '/../public/css' => public_path('raydis/css'),
+                __DIR__ . '/../public/js'  => public_path('raydis/js'),
+                __DIR__ . '/../public/img' => public_path('raydis/img'),
             ], 'raytech-log-viewer-assets');
 
             $this->commands([
