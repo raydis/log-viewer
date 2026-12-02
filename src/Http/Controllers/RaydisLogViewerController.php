@@ -684,7 +684,8 @@ class RaydisLogViewerController extends Controller
             return redirect()->back()->with('error', 'Log file not found or invalid.');
         }
 
-        $cleared = $this->fileManager->clearFile($targetFile['path']);
+        $isLaravelLog = ($targetFile['type'] ?? null) === 'laravel';
+        $cleared = $this->fileManager->clearFile($targetFile['path'], $isLaravelLog);
 
         if ($cleared) {
             $msg = "Log file '{$targetFile['name']}' has been cleared successfully.";

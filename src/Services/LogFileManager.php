@@ -626,15 +626,61 @@ class LogFileManager
     }
 
     /**
-     * Truncate / clear a log file.
+     * Determine whether the given file path belongs to Laravel Logs (e.g. inside storage/logs).
      *
      * @param string $filePath
      * @return bool
      */
-    public function clearFile(string $filePath): bool
+    public function isLaravelLogPath(string $filePath): bool
+    {
+        $realPath = realpath($filePath) ?: $filePath;
+        $normalizedPath = str_replace('\\', '/', $realPath);
+
+        if (function_exists('storage_path')) {
+            $laravelLogsDir = storage_path('logs');
+            $realLogsDir = realpath($laravelLogsDir) ?: $laravelLogsDir;
+            $normalizedLogsDir = rtrim(str_replace('\\', '/', $realLogsDir), '/') . '/';
+
+            if (str_starts_with(strtolower($normalizedPath), strtolower($normalizedLogsDir))) {
+                return true;
+            }
+        }
+
+        return str_contains(strtolower($normalizedPath), '/storage/logs/');
+    }
+
+    /**
+     * Truncate / clear a log file.
+     * For Laravel Logs only, attempts to ensure write permissions (0664) or recreate
+     * the empty file in a writable storage/logs directory if owned by another user.
+     * Server Logs are never chmodded or unlinked.
+     *
+     * @param string $filePath
+     * @param bool|null $isLaravelLog
+     * @return bool
+     */
+    public function clearFile(string $filePath, ?bool $isLaravelLog = null): bool
     {
         if ($this->isSensitiveFile($filePath) || !file_exists($filePath)) {
             return false;
+        }
+
+        if ($isLaravelLog === null) {
+            $isLaravelLog = $this->isLaravelLogPath($filePath);
+        }
+
+        // Only adjust permissions for Laravel Logs, never for Server Logs
+        if ($isLaravelLog) {
+            $dir = dirname($filePath);
+            if (!is_writable($dir)) {
+                @chmod($dir, 0775);
+            }
+            if (!is_writable($filePath)) {
+                @chmod($filePath, 0664);
+                if (!is_writable($filePath)) {
+                    @chmod($filePath, 0666);
+                }
+            }
         }
 
         $cleared = false;
@@ -643,14 +689,33 @@ class LogFileManager
             if ($fp !== false) {
                 fclose($fp);
                 $cleared = true;
+            } elseif (@file_put_contents($filePath, '') !== false) {
+                $cleared = true;
             } else {
-                $cleared = @file_put_contents($filePath, '') !== false;
+                $fp = @fopen($filePath, 'r+');
+                if ($fp !== false) {
+                    $cleared = @ftruncate($fp, 0);
+                    fclose($fp);
+                }
+            }
+
+            // Fallback for Laravel Logs only (e.g. file created by root/CLI in a writable storage/logs dir)
+            if (!$cleared && $isLaravelLog && is_writable(dirname($filePath))) {
+                if (@unlink($filePath)) {
+                    @touch($filePath);
+                    @chmod($filePath, 0664);
+                    clearstatcache(true, $filePath);
+                    $cleared = file_exists($filePath) && (int) @filesize($filePath) === 0;
+                }
             }
         } catch (\Throwable $e) {
             $cleared = false;
         }
 
         if ($cleared) {
+            if ($isLaravelLog) {
+                @chmod($filePath, 0664);
+            }
             static::$cachedLogFiles = null;
         }
 

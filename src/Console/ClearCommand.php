@@ -110,7 +110,7 @@ class ClearCommand extends Command
                         $deletedCount++;
                     } else {
                         // Fallback: truncate if cannot unlink
-                        $fileManager->clearFile($ef['path']);
+                        $fileManager->clearFile($ef['path'], ($ef['type'] ?? null) === 'laravel');
                         $this->line("✔ Truncated: <fg=cyan>{$ef['name']}</>");
                         $deletedCount++;
                     }
@@ -131,7 +131,7 @@ class ClearCommand extends Command
 
             foreach ($allFiles as $file) {
                 if (file_exists($file['path'])) {
-                    $fileManager->clearFile($file['path']);
+                    $fileManager->clearFile($file['path'], ($file['type'] ?? null) === 'laravel');
                     $this->line("✔ Cleared: <fg=cyan>{$file['name']}</>");
                 }
             }
@@ -147,7 +147,7 @@ class ClearCommand extends Command
             return Command::FAILURE;
         }
 
-        if ($fileManager->clearFile($target['path'])) {
+        if ($fileManager->clearFile($target['path'], ($target['type'] ?? null) === 'laravel')) {
             $this->info("✔ Log file '{$target['name']}' cleared successfully.");
             return Command::SUCCESS;
         } else {
