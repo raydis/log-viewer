@@ -27,21 +27,25 @@
 
     @php
         $routeNamePrefix = config('raydis-log-viewer.route.name', config('raytech-log-viewer.route.name', 'log-viewer.'));
-        $cssUrl = (function_exists('public_path') && file_exists(public_path('raydis/css/raydis-log-viewer.min.css')))
-            ? asset('raydis/css/raydis-log-viewer.min.css')
-            : ((function_exists('public_path') && file_exists(public_path('css/raydis-log-viewer.min.css')))
-            ? asset('css/raydis-log-viewer.min.css')
-            : ((function_exists('public_path') && file_exists(public_path('vendor/raydis-log-viewer/css/raydis-log-viewer.min.css')))
-                ? asset('vendor/raydis-log-viewer/css/raydis-log-viewer.min.css')
-                : route($routeNamePrefix . 'asset', ['file' => 'css/raydis-log-viewer.min.css']));
 
-        $jsUrl = (function_exists('public_path') && file_exists(public_path('raydis/js/raydis-log-viewer.min.js')))
-            ? asset('raydis/js/raydis-log-viewer.min.js')
-            : ((function_exists('public_path') && file_exists(public_path('js/raydis-log-viewer.min.js')))
-            ? asset('js/raydis-log-viewer.min.js')
-            : ((function_exists('public_path') && file_exists(public_path('vendor/raydis-log-viewer/js/raydis-log-viewer.min.js')))
-                ? asset('vendor/raydis-log-viewer/js/raydis-log-viewer.min.js')
-                : route($routeNamePrefix . 'asset', ['file' => 'js/raydis-log-viewer.min.js']));
+        $cssUrl = route($routeNamePrefix . 'asset', ['file' => 'css/raydis-log-viewer.min.css']);
+        $jsUrl = route($routeNamePrefix . 'asset', ['file' => 'js/raydis-log-viewer.min.js']);
+
+        if (function_exists('public_path')) {
+            foreach (['raydis/css/raydis-log-viewer.min.css', 'css/raydis-log-viewer.min.css', 'vendor/raydis-log-viewer/css/raydis-log-viewer.min.css'] as $candidate) {
+                if (file_exists(public_path($candidate))) {
+                    $cssUrl = asset($candidate);
+                    break;
+                }
+            }
+
+            foreach (['raydis/js/raydis-log-viewer.min.js', 'js/raydis-log-viewer.min.js', 'vendor/raydis-log-viewer/js/raydis-log-viewer.min.js'] as $candidate) {
+                if (file_exists(public_path($candidate))) {
+                    $jsUrl = asset($candidate);
+                    break;
+                }
+            }
+        }
     @endphp
 
     <!-- Raydis Log Viewer Stylesheet -->
