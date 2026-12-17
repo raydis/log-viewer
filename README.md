@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/raydis/log-viewer"><img src="https://img.shields.io/badge/version-1.4.4-brightgreen.svg" alt="Version"></a>
+  <a href="https://github.com/raydis/log-viewer"><img src="https://img.shields.io/badge/version-1.5-brightgreen.svg" alt="Version"></a>
   <a href="https://packagist.org/packages/raydis/raydis-log-viewer"><img src="https://img.shields.io/badge/packagist-raydis%2Fraydis--log--viewer-orange.svg" alt="Packagist"></a>
   <a href="https://php.net"><img src="https://img.shields.io/badge/php-%3E%3D8.0-8892BF.svg" alt="PHP Version"></a>
   <a href="https://laravel.com"><img src="https://img.shields.io/badge/laravel-%3E%3D8.0-FF2D20.svg" alt="Laravel"></a>
@@ -28,7 +28,6 @@
 - [Installation Guide](#-installation-guide)
   - [Method 1: Packagist (Standard)](#method-1-packagist-standard)
   - [Method 2: GitHub Repository (VCS)](#method-2-github-repository-vcs)
-  - [Method 3: Local Path / Monorepo](#method-3-local-path--monorepo)
 - [Publishing Configuration & Assets](#-publishing-configuration--assets)
 - [User Guide: How to Use the Log Viewer](#-user-guide-how-to-use-the-log-viewer)
   - [Accessing the Interface](#1-accessing-the-interface)
@@ -80,7 +79,7 @@
 composer require raydis/raydis-log-viewer
 # Or: composer require raydis/raydis-log-viewer:dev-main
 
-# 2. Publish config and assets
+# 2. Publish configuration
 php artisan raydis-log-viewer:install
 
 # 3. Open in your browser
@@ -102,7 +101,7 @@ composer require raydis/raydis-log-viewer
 # Or if requiring the development branch directly:
 composer require raydis/raydis-log-viewer:dev-main
 
-# Publish configuration and assets:
+# Publish configuration:
 php artisan raydis-log-viewer:install
 ```
 
@@ -122,38 +121,8 @@ If installing directly from the GitHub repository before a release tag is regist
    composer require raydis/raydis-log-viewer:dev-main
    ```
 
-3. Publish configuration and assets:
+3. Publish configuration:
    ```bash
-   php artisan raydis-log-viewer:install
-   ```
-
----
-
-### Method 3: Local Path / Monorepo
-
-If linking the package locally for private or local development:
-
-1. Add the path repository to your application's `composer.json`:
-   ```json
-   {
-       "repositories": [
-           {
-               "type": "path",
-               "url": "../path/to/log_plugin",
-               "options": {
-                   "symlink": true
-               }
-           }
-       ],
-       "require": {
-           "raydis/raydis-log-viewer": "*"
-       }
-   }
-   ```
-
-2. Run:
-   ```bash
-   composer update raydis/raydis-log-viewer
    php artisan raydis-log-viewer:install
    ```
 
@@ -175,15 +144,12 @@ php artisan raydis-log-viewer:install --force
 
 ### What Gets Published?
 - `config/raydis-log-viewer.php` — Main configuration file.
-- `public/raydis/css/raydis-log-viewer.min.css` — Minified production stylesheet.
-- `public/raydis/js/raydis-log-viewer.min.js` — High-speed obfuscated client script.
-- `public/raydis/img/default_logo.png` — Default logo branding image.
 
-> 💡 **Dedicated `public/raydis` Directory**:
-> Assets are published cleanly into your application's `public/raydis/` directory (`public/raydis/css/`, `public/raydis/js/`, `public/raydis/img/`). This keeps your main `public/` directory organized and prevents any conflicts with your host application's styles or scripts.
-> 
-> 🐳 **Docker & Container Ready (Internal Vendor Serving)**:
-> In Docker containers, CI/CD pipelines, or live production environments, **publishing assets is completely optional**. If assets have not been published to the host `public/raydis/` directory, Raydis Log Viewer automatically streams assets internally directly from the package's internal `vendor/` source with HTTP 304 caching and ETag headers. Everything works right out of the box!
+> 💡 **Zero Public Folder Clutter (100% Internal Asset Serving)**:
+> Raydis Log Viewer does **not** publish CSS, JS, or image files into your `public/` directory (`public/raydis/` or `public/vendor/`). All styles, scripts, FontAwesome icons, SweetAlert2 assets, and the default logo are streamed **internally** directly from the plugin with HTTP 304 caching and `ETag` headers.
+>
+> 🔄 **Updating from an Older Version?**
+> Running `php artisan raydis-log-viewer:update` automatically deletes any legacy `public/raydis/` or `public/vendor/raydis-log-viewer/` directories so your application always uses the latest internal plugin assets.
 
 ---
 
@@ -274,8 +240,9 @@ Filter visible records by severity level:
 
 ### 8. Live Auto-Refresh & Real-Time Alerts
 
-- In the toolbar dropdown, choose your auto-refresh interval: **Manual**, **5 seconds**, **10 seconds**, or **30 seconds**.
-- The page updates in the background via smooth AJAX requests without flickering or page reloads.
+- In the toolbar pill, choose your auto-refresh interval: **Off**, **5s**, **10s**, or **30s**.
+- **Live Countdown Timer**: Shows a live countdown (`30s`, `29s`, … `0s`) right next to **Auto** so you always know when the next refresh runs.
+- **Uninterrupted Reading**: Only new incoming logs are inserted in the background—any log entry you have open, its active tab, and your scroll position stay untouched.
 - **Real-Time Error Alert**: If new errors arrive while the tab is active or in the background, a toast alert notifies you and the browser tab flashes with a red alert badge (`🔴 (X) New Error!`).
 
 ---
@@ -339,7 +306,7 @@ LOG_VIEWER_MIDDLEWARE=web
 LOG_VIEWER_THEME=light
 LOG_VIEWER_PRIMARY_COLOR="#1f6feb"
 LOG_VIEWER_TITLE="Raydis Log Viewer"
-LOG_VIEWER_LOGO="raydis/img/default_logo.png"
+LOG_VIEWER_LOGO="img/default_logo.png"
 LOG_VIEWER_SHOW_BACK_BUTTON=true
 LOG_VIEWER_BACK_URL="/"
 LOG_VIEWER_BACK_URL_NAME="Back To Home"
@@ -402,7 +369,7 @@ LOG_VIEWER_REDACTION_ENABLED=true
 | `LOG_VIEWER_THEME` | `light` | Default theme mode (`light` or `dark`) |
 | `LOG_VIEWER_PRIMARY_COLOR` | `#1f6feb` | Primary accent color for buttons and badges |
 | `LOG_VIEWER_TITLE` | `Raydis Log Viewer` | Browser tab title and topbar heading |
-| `LOG_VIEWER_LOGO` | `raydis/img/default_logo.png` | Logo path (used for header and favicon) |
+| `LOG_VIEWER_LOGO` | `img/default_logo.png` | Logo path (used for header and favicon) |
 | `LOG_VIEWER_SHOW_BACK_BUTTON` | `true` | Show or hide the "Back to App" button |
 | `LOG_VIEWER_BACK_URL` | `/` | Destination URL when clicking the back button |
 | `LOG_VIEWER_BACK_URL_NAME` | `Back To Home` | Label text on the back button |
@@ -585,25 +552,25 @@ The package provides several command-line tools for maintenance and automation:
 ### 1. Installation
 
 ```bash
-# Publish configuration and assets
+# Publish configuration file (assets are served internally)
 php artisan raydis-log-viewer:install
 
-# Overwrite existing configuration and assets
+# Overwrite existing configuration file
 php artisan raydis-log-viewer:install --force
 ```
 
 ---
 
-### 2. Updating Assets & Config
+### 2. Updating & Cleaning Legacy Assets
 
 ```bash
-# Update published public assets (CSS, JS, images)
+# Remove any legacy published public/raydis assets and clear view cache
 php artisan raydis-log-viewer:update
 
 # Update published config/raydis-log-viewer.php with latest defaults
 php artisan raydis-log-viewer:update --config
 
-# Update both assets and configuration simultaneously
+# Clean legacy assets and update configuration simultaneously
 php artisan raydis-log-viewer:update --all
 ```
 
@@ -690,7 +657,7 @@ When upgrading the package to a new version:
 # 1. Update package via Composer
 composer update raydis/raydis-log-viewer
 
-# 2. Update published assets (CSS, JS, fonts, images)
+# 2. Clean any legacy published assets and refresh view cache
 php artisan raydis-log-viewer:update
 
 # 3. (Optional) Check config for newly added keys

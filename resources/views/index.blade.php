@@ -14,38 +14,18 @@
         <link rel="apple-touch-icon" href="{{ $logoUrl }}">
     @endif
 
-    <!-- FontAwesome & SweetAlert2 (Configurable CDN or Local) -->
+    <!-- FontAwesome & SweetAlert2 Stylesheets (Local Bundled) -->
     @if(!empty($assets['fontawesome_css']))
         <link rel="stylesheet" href="{{ $assets['fontawesome_css'] }}">
     @endif
     @if(!empty($assets['sweetalert2_css']))
         <link rel="stylesheet" href="{{ $assets['sweetalert2_css'] }}">
     @endif
-    @if(!empty($assets['sweetalert2_js']))
-        <script src="{{ $assets['sweetalert2_js'] }}"></script>
-    @endif
 
     @php
         $routeNamePrefix = config('raydis-log-viewer.route.name', config('raytech-log-viewer.route.name', 'log-viewer.'));
-
         $cssUrl = route($routeNamePrefix . 'asset', ['file' => 'css/raydis-log-viewer.min.css']);
         $jsUrl = route($routeNamePrefix . 'asset', ['file' => 'js/raydis-log-viewer.min.js']);
-
-        if (function_exists('public_path')) {
-            foreach (['raydis/css/raydis-log-viewer.min.css', 'css/raydis-log-viewer.min.css', 'vendor/raydis-log-viewer/css/raydis-log-viewer.min.css'] as $candidate) {
-                if (file_exists(public_path($candidate))) {
-                    $cssUrl = asset($candidate);
-                    break;
-                }
-            }
-
-            foreach (['raydis/js/raydis-log-viewer.min.js', 'js/raydis-log-viewer.min.js', 'vendor/raydis-log-viewer/js/raydis-log-viewer.min.js'] as $candidate) {
-                if (file_exists(public_path($candidate))) {
-                    $jsUrl = asset($candidate);
-                    break;
-                }
-            }
-        }
     @endphp
 
     <!-- Raydis Log Viewer Stylesheet -->
@@ -108,16 +88,20 @@
 
         <div class="topbar-right">
             <!-- Auto Refresh -->
-            <label style="font-size: 11.5px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; margin: 0; cursor: pointer;">
-                @php $currentAuto = $autoInterval ?? ($features['auto_refresh_default'] ?? 10000); @endphp
-                <i class="fa fa-sync-alt fa-xs {{ $currentAuto > 0 ? 'fa-spin' : '' }}" id="refreshSpinIcon"></i> Auto:
-                <select id="selAutoRefresh" class="select-compact" style="height: 24px; padding: 1px 4px;">
+            @php $currentAuto = $autoInterval ?? ($features['auto_refresh_default'] ?? 10000); @endphp
+            <div class="auto-refresh-control {{ $currentAuto > 0 ? 'is-active' : '' }}" id="autoRefreshControl" title="Auto-refresh interval & countdown">
+                <label for="selAutoRefresh" class="auto-refresh-label">
+                    <i class="fa fa-sync-alt fa-xs {{ $currentAuto > 0 ? 'fa-spin' : '' }}" id="refreshSpinIcon"></i>
+                    <span>Auto</span>
+                    <span id="autoRefreshCountdown" class="auto-refresh-countdown" style="display: {{ $currentAuto > 0 ? 'inline-block' : 'none' }};">{{ $currentAuto > 0 ? (int)($currentAuto / 1000) . 's' : '' }}</span>
+                </label>
+                <select id="selAutoRefresh" class="auto-refresh-select">
                     <option value="0" {{ $currentAuto == 0 ? 'selected' : '' }}>Off</option>
                     <option value="5000" {{ $currentAuto == 5000 ? 'selected' : '' }}>5s</option>
                     <option value="10000" {{ $currentAuto == 10000 ? 'selected' : '' }}>10s</option>
                     <option value="30000" {{ $currentAuto == 30000 ? 'selected' : '' }}>30s</option>
                 </select>
-            </label>
+            </div>
 
             <!-- Wrap lines toggle -->
             <button type="button" class="btn-compact" id="btnToggleWrap" title="Toggle Word Wrap">
@@ -552,6 +536,9 @@
         // Backwards compatibility alias
         window.RaytechLogViewer = window.RaydisLogViewer;
     </script>
+    @if(!empty($assets['sweetalert2_js']))
+        <script src="{{ $assets['sweetalert2_js'] }}"></script>
+    @endif
     <script src="{{ $jsUrl }}?v={{ $version ?? '1.0.0' }}"></script>
 </body>
 </html>

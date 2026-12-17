@@ -5,7 +5,7 @@ namespace Raydis\LogViewer\Services;
 class AssetCompiler
 {
     /**
-     * Compile both CSS and JS source assets into minified/encrypted production files.
+     * Compile both CSS and JS source assets into minified production files.
      *
      * @param string|null $basePath
      * @return array
@@ -35,14 +35,14 @@ class AssetCompiler
 
         if (file_exists($jsSrc)) {
             $rawJs = file_get_contents($jsSrc);
-            $obfJs = static::obfuscateJs($rawJs);
-            file_put_contents($jsDst, $obfJs);
+            $minJs = static::obfuscateJs($rawJs);
+            file_put_contents($jsDst, $minJs);
             $results['js'] = [
                 'src' => $jsSrc,
                 'dst' => $jsDst,
                 'orig_size' => strlen($rawJs),
-                'min_size' => strlen($obfJs),
-                'reduction' => round((1 - (strlen($obfJs) / strlen($rawJs))) * 100, 2) . '%',
+                'min_size' => strlen($minJs),
+                'reduction' => round((1 - (strlen($minJs) / strlen($rawJs))) * 100, 2) . '%',
             ];
         }
 
@@ -83,70 +83,132 @@ class AssetCompiler
     }
 
     /**
-     * Obfuscate and encrypt JavaScript source code.
-     *
-     * Produces a fully encrypted, obfuscated runtime payload.
-     * When anyone views or beautifies/pretty-prints the .min.js file in DevTools or code editors:
-     * - ZERO readable source code, variable names, functions, DOM IDs, or logic is exposed.
-     * - Only a self-contained, scrambled decryptor and hex stream exist.
-     * - 100% runtime fidelity: all event listeners, session state, DOM interactions, and API calls work flawlessly.
+     * Produce CSP-safe minified JavaScript without eval() or new Function().
+     * Compatible with strict Content-Security-Policy (script-src 'self') without 'unsafe-eval'.
      *
      * @param string $code
      * @return string
      */
     public static function obfuscateJs(string $code): string
     {
-        // 1. Safe JavaScript minification: strip comments and collapse redundant whitespace
-        $minCode = static::safeMinifyJs($code);
-
-        // 2. Dynamic multi-byte XOR cipher encryption with randomized key
-        $keySeed = 'Raydis_LogViewer_' . dechex(crc32($minCode)) . '_2026';
-        $keyLen = strlen($keySeed);
-        $cipherHex = '';
-        $codeLen = strlen($minCode);
-
-        for ($i = 0; $i < $codeLen; $i++) {
-            $byte = ord($minCode[$i]);
-            $kByte = ord($keySeed[$i % $keyLen]);
-            $cipherHex .= str_pad(dechex($byte ^ $kByte), 2, '0', STR_PAD_LEFT);
-        }
-
-        // 3. Hex-scramble the encryption key so it is never exposed in plaintext
-        $keyHexParts = [];
-        for ($k = 0; $k < $keyLen; $k++) {
-            $keyHexParts[] = '\\x' . str_pad(dechex(ord($keySeed[$k])), 2, '0', STR_PAD_LEFT);
-        }
-        $encodedKey = '"' . implode('', $keyHexParts) . '"';
-
-        // 4. Generate random obfuscated identifiers for loader internals
-        $varKey = '_0x' . substr(md5($keySeed . '_k'), 0, 6);
-        $varPayload = '_0x' . substr(md5($keySeed . '_p'), 0, 6);
-        $varDecrypt = '_0x' . substr(md5($keySeed . '_d'), 0, 6);
-        $varSelfCheck = '_0x' . substr(md5($keySeed . '_s'), 0, 6);
-
-        // 5. Construct self-contained obfuscated decryptor and executor
-        // The loader decrypts the bytecode in ~1ms and executes it in strict mode via new Function.
-        $loader = "(function(){'use strict';var {$varKey}={$encodedKey};var {$varPayload}='{$cipherHex}';var {$varDecrypt}=function(_0xa,_0xb){var _0xc='',_0xd=_0xb['length'];for(var _0xe=0x0;_0xe<_0xa['length'];_0xe+=0x2){var _0xf=parseInt(_0xa['substr'](_0xe,0x2),0x10);_0xc+=String['fromCharCode'](_0xf^_0xb['charCodeAt']((_0xe/0x2)%_0xd));}return _0xc;};var {$varSelfCheck}=function(){try{var _0x1={$varDecrypt}({$varPayload},{$varKey});(new Function(_0x1))();}catch(_0x2){if(window['console']&&window['console']['error']){window['console']['error']('[Raydis Log Viewer] Asset execution failed:',_0x2);}}};{$varSelfCheck}();})();";
-
-        return $loader;
+        return static::safeMinifyJs($code);
     }
 
     /**
-     * Safely minify JavaScript without modifying code semantics or breaking statements.
+     * Safely minify JavaScript using a stateful lexer so comments inside
+     * strings, template literals, and regex literals are never corrupted.
      *
      * @param string $code
      * @return string
      */
     protected static function safeMinifyJs(string $code): string
     {
-        // Strip multi-line block comments: /* ... */
-        $stripped = preg_replace('!/\*.*?\*/!s', '', $code);
+        $len = strlen($code);
+        $out = '';
+        $i = 0;
+        $lastNonSpace = '';
 
-        // Strip single-line comments: // ... (avoid matching URLs like http:// or https://)
-        $stripped = preg_replace('#(?<!:)//[^\r\n]*#', '', $stripped);
+        while ($i < $len) {
+            $ch = $code[$i];
+            $next = ($i + 1 < $len) ? $code[$i + 1] : '';
 
-        // Split into lines, trim each line, and remove empty lines
-        $lines = explode("\n", $stripped);
+            // 1. Single-quoted or double-quoted string literal
+            if ($ch === '\'' || $ch === '"') {
+                $quote = $ch;
+                $out .= $ch;
+                $i++;
+                while ($i < $len) {
+                    $c = $code[$i];
+                    $out .= $c;
+                    if ($c === '\\' && $i + 1 < $len) {
+                        $i++;
+                        $out .= $code[$i];
+                    } elseif ($c === $quote) {
+                        $i++;
+                        break;
+                    }
+                    $i++;
+                }
+                $lastNonSpace = $quote;
+                continue;
+            }
+
+            // 2. Template literal (`...`)
+            if ($ch === '`') {
+                $out .= $ch;
+                $i++;
+                while ($i < $len) {
+                    $c = $code[$i];
+                    $out .= $c;
+                    if ($c === '\\' && $i + 1 < $len) {
+                        $i++;
+                        $out .= $code[$i];
+                    } elseif ($c === '`') {
+                        $i++;
+                        break;
+                    }
+                    $i++;
+                }
+                $lastNonSpace = '`';
+                continue;
+            }
+
+            // 3. Line comment (// ...)
+            if ($ch === '/' && $next === '/') {
+                $i += 2;
+                while ($i < $len && $code[$i] !== "\n" && $code[$i] !== "\r") {
+                    $i++;
+                }
+                continue;
+            }
+
+            // 4. Block comment (/* ... */)
+            if ($ch === '/' && $next === '*') {
+                $i += 2;
+                while ($i + 1 < $len && !($code[$i] === '*' && $code[$i + 1] === '/')) {
+                    $i++;
+                }
+                $i += 2;
+                continue;
+            }
+
+            // 5. Regex literal (/.../flags) when '/' follows an operator/delimiter
+            if ($ch === '/' && static::isRegexStart($lastNonSpace, $out)) {
+                $out .= $ch;
+                $i++;
+                $inClass = false;
+                while ($i < $len) {
+                    $c = $code[$i];
+                    $out .= $c;
+                    if ($c === '\\' && $i + 1 < $len) {
+                        $i++;
+                        $out .= $code[$i];
+                    } elseif ($c === '[' && !$inClass) {
+                        $inClass = true;
+                    } elseif ($c === ']' && $inClass) {
+                        $inClass = false;
+                    } elseif ($c === '/' && !$inClass) {
+                        $i++;
+                        break;
+                    } elseif ($c === "\n" || $c === "\r") {
+                        $i++;
+                        break;
+                    }
+                    $i++;
+                }
+                $lastNonSpace = '/';
+                continue;
+            }
+
+            $out .= $ch;
+            if ($ch !== ' ' && $ch !== "\t" && $ch !== "\n" && $ch !== "\r") {
+                $lastNonSpace = $ch;
+            }
+            $i++;
+        }
+
+        // Trim each line and drop blank lines (preserves newlines for ASI safety)
+        $lines = explode("\n", str_replace("\r\n", "\n", $out));
         $clean = [];
         foreach ($lines as $line) {
             $t = trim($line);
@@ -156,5 +218,31 @@ class AssetCompiler
         }
 
         return implode("\n", $clean);
+    }
+
+    /**
+     * Determine whether '/' starts a regex literal based on the previous non-whitespace token.
+     *
+     * @param string $lastNonSpace
+     * @param string $out
+     * @return bool
+     */
+    protected static function isRegexStart(string $lastNonSpace, string $out): bool
+    {
+        if ($lastNonSpace === '') {
+            return true;
+        }
+
+        if (str_contains('(=,:[!&|?{};~+-*%^<>', $lastNonSpace)) {
+            return true;
+        }
+
+        // Keywords like return, throw, case, typeof, in, of, delete, void, else
+        $trimmed = rtrim($out);
+        if (preg_match('/\b(return|throw|case|typeof|instanceof|in|of|delete|void|else|new)$/', $trimmed)) {
+            return true;
+        }
+
+        return false;
     }
 }

@@ -3,6 +3,7 @@
 namespace Raydis\LogViewer\Console;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 use Raydis\LogViewer\RaydisLogViewer;
 
 class UpdateCommand extends Command
@@ -14,8 +15,8 @@ class UpdateCommand extends Command
      */
     protected $signature = 'raydis-log-viewer:update 
                             {--config : Overwrite and update config/raydis-log-viewer.php to latest default}
-                            {--all : Update both published assets and configuration file}
-                            {--force : Force overwrite assets and config}';
+                            {--all : Update configuration file and clean legacy published assets}
+                            {--force : Force overwrite config}';
 
     /**
      * Command aliases for backwards compatibility.
@@ -29,7 +30,7 @@ class UpdateCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Update Raydis Log Viewer published assets and configuration to latest version';
+    protected $description = 'Update Raydis Log Viewer, remove legacy published public/raydis assets, and optionally update config';
 
     /**
      * Execute the console command.
@@ -41,12 +42,27 @@ class UpdateCommand extends Command
         $version = RaydisLogViewer::VERSION;
         $this->info("🚀 Updating Raydis Log Viewer to v{$version}...");
 
-        // 1. Update Assets
-        $this->callSilent('vendor:publish', [
-            '--tag' => 'raydis-log-viewer-assets',
-            '--force' => true,
-        ]);
-        $this->line('✅ Assets (CSS, JS, logo) updated in <fg=cyan>public/raydis/css/, public/raydis/js/, public/raydis/img/</>');
+        // 1. Remove published public/raydis (and legacy vendor) directories if they exist
+        if (function_exists('public_path')) {
+            $dirsToRemove = [
+                public_path('raydis') => 'public/raydis/',
+                public_path('vendor/raydis-log-viewer') => 'public/vendor/raydis-log-viewer/',
+                public_path('vendor/raytech-log-viewer') => 'public/vendor/raytech-log-viewer/',
+            ];
+
+            foreach ($dirsToRemove as $dir => $label) {
+                if (File::exists($dir) || is_link($dir)) {
+                    if (is_link($dir)) {
+                        strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' ? @rmdir($dir) : @unlink($dir);
+                    } else {
+                        File::deleteDirectory($dir);
+                    }
+                    $this->line("🗑️  Removed published folder: <fg=yellow>{$label}</>");
+                }
+            }
+        }
+
+        $this->line('✅ Plugin assets are served internally (no public/ files needed).');
 
         // 2. Update Configuration if requested
         if ($this->option('config') || $this->option('all')) {
@@ -60,6 +76,12 @@ class UpdateCommand extends Command
             $this->comment('ℹ️ Note: Your config/raydis-log-viewer.php was kept intact to protect custom settings.');
             $this->line('   To also overwrite it with the latest default config, run:');
             $this->line('   <fg=yellow>php artisan raydis-log-viewer:update --config</>');
+        }
+
+        // 3. Clear compiled views so updated package views load cleanly
+        try {
+            $this->callSilent('view:clear');
+        } catch (\Throwable $e) {
         }
 
         $this->newLine();

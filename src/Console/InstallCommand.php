@@ -3,6 +3,7 @@
 namespace Raydis\LogViewer\Console;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 
 class InstallCommand extends Command
 {
@@ -25,7 +26,7 @@ class InstallCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Install and publish Raydis Log Viewer configuration and assets';
+    protected $description = 'Install and publish Raydis Log Viewer configuration (assets are served internally)';
 
     /**
      * Execute the console command.
@@ -43,12 +44,18 @@ class InstallCommand extends Command
 
         $this->callSilent('vendor:publish', $params);
 
-        $assetParams = ['--tag' => 'raydis-log-viewer-assets'];
-        if ($this->option('force')) {
-            $assetParams['--force'] = true;
+        // Remove any legacy published public/raydis directory so assets are served internally
+        if (function_exists('public_path')) {
+            $legacyRaydis = public_path('raydis');
+            if (File::exists($legacyRaydis) || is_link($legacyRaydis)) {
+                if (is_link($legacyRaydis)) {
+                    strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' ? @rmdir($legacyRaydis) : @unlink($legacyRaydis);
+                } else {
+                    File::deleteDirectory($legacyRaydis);
+                }
+                $this->line('🧹 Removed legacy published folder: <fg=yellow>public/raydis/</> (assets now served internally)');
+            }
         }
-
-        $this->callSilent('vendor:publish', $assetParams);
 
         $prefix = config('raydis-log-viewer.route.prefix', 'log-viewer');
         $url = url($prefix);
@@ -57,7 +64,7 @@ class InstallCommand extends Command
         $this->info('✅ Raydis Log Viewer installed successfully!');
         $this->line("📍 Access URL: <fg=cyan>{$url}</>");
         $this->line('⚙️  Config File: <fg=yellow>config/raydis-log-viewer.php</>');
-        $this->line('🎨 Published Assets: <fg=yellow>public/raydis/css/, public/raydis/js/, public/raydis/img/</>');
+        $this->line('🎨 Assets: <fg=cyan>Served internally by plugin (no public/ files published)</>');
         $this->newLine();
         $this->line('⭐ <fg=yellow>Love Raydis Log Viewer? Please give us a star on GitHub:</> <fg=cyan>https://github.com/raydis/log-viewer</>');
         $this->newLine();

@@ -806,41 +806,22 @@ class RaydisLogViewerController extends Controller
         // Clean leading slashes
         $trimmed = ltrim($rawLogo, '/\\');
 
-        // Check if file exists in public/raydis/ or direct public/
-        if (function_exists('public_path')) {
-            if (file_exists(public_path('raydis/' . $trimmed))) {
-                return asset('raydis/' . $trimmed);
-            }
-            if (($trimmed === 'default_logo.png' || $trimmed === 'img/default_logo.png') && file_exists(public_path('raydis/img/default_logo.png'))) {
-                return asset('raydis/img/default_logo.png');
-            }
-            if (file_exists(public_path($trimmed))) {
-                return asset($trimmed);
-            }
-            if ($trimmed === 'default_logo.png' && file_exists(public_path('img/default_logo.png'))) {
-                return asset('img/default_logo.png');
-            }
-            // Legacy vendor directory check
-            if (file_exists(public_path('vendor/raydis-log-viewer/' . $trimmed))) {
-                return asset('vendor/raydis-log-viewer/' . $trimmed);
-            }
-            if (file_exists(public_path('vendor/raytech-log-viewer/' . $trimmed))) {
-                return asset('vendor/raytech-log-viewer/' . $trimmed);
-            }
-            if ($trimmed === 'default_logo.png' && file_exists(public_path('vendor/raydis-log-viewer/img/default_logo.png'))) {
-                return asset('vendor/raydis-log-viewer/img/default_logo.png');
-            }
-            if ($trimmed === 'default_logo.png' && file_exists(public_path('vendor/raytech-log-viewer/img/default_logo.png'))) {
-                return asset('vendor/raytech-log-viewer/img/default_logo.png');
-            }
-        }
-
-        // Standardize logo path for internal package streaming fallback
-        if ($trimmed === 'default_logo.png' || $trimmed === 'raydis/img/default_logo.png') {
+        // Default plugin logo is always served internally by the plugin
+        $defaultLogoAliases = [
+            'default_logo.png',
+            'img/default_logo.png',
+            'raydis/img/default_logo.png',
+            'vendor/raydis-log-viewer/img/default_logo.png',
+            'vendor/raytech-log-viewer/img/default_logo.png',
+        ];
+        if (in_array($trimmed, $defaultLogoAliases, true)) {
             $trimmed = 'img/default_logo.png';
+        } elseif (function_exists('public_path') && file_exists(public_path($trimmed))) {
+            // Allow custom user-provided logo in host application's public/ directory
+            return asset($trimmed);
         }
 
-        // Serve via internal package asset route fallback
+        // Serve via internal package asset route
         try {
             return route($namePrefix . 'asset', ['file' => $trimmed]);
         } catch (\Throwable $e) {
@@ -868,67 +849,46 @@ class RaydisLogViewerController extends Controller
         $trimmed = ltrim($path, '/\\');
         $namePrefix = $this->getConfig('route.name', 'log-viewer.');
 
-        // 1. Check direct published asset in public/raydis/ or public/
-        if (function_exists('public_path')) {
-            if (file_exists(public_path('raydis/' . $trimmed))) {
-                return asset('raydis/' . $trimmed);
-            }
-            if (file_exists(public_path($trimmed))) {
-                return asset($trimmed);
-            }
-            if (file_exists(public_path('vendor/raydis-log-viewer/' . $trimmed))) {
-                return asset('vendor/raydis-log-viewer/' . $trimmed);
-            }
-            if (file_exists(public_path('vendor/raytech-log-viewer/' . $trimmed))) {
-                return asset('vendor/raytech-log-viewer/' . $trimmed);
-            }
-        }
-
-        // 2. Fallback to package asset streaming route (internal vendor fallback)
+        // Serve plugin assets internally via the package asset streaming route
         try {
             return route($namePrefix . 'asset', ['file' => $trimmed]);
         } catch (\Throwable $e) {
+            if (function_exists('public_path') && file_exists(public_path($trimmed))) {
+                return asset($trimmed);
+            }
             return asset($trimmed);
         }
     }
 
     /**
-     * Resolve all configured assets (FontAwesome, SweetAlert2, etc.) to valid browser URLs.
+     * Resolve all configured assets (FontAwesome, SweetAlert2, etc.) to local bundled URLs.
+     * Uses local package assets by default with zero external CDN dependencies.
      *
      * @return array
      */
     protected function resolveConfiguredAssets(): array
     {
         $raw = (array) $this->getConfig('assets', []);
-        $useCdn = (bool) ($raw['use_cdn'] ?? false);
 
-        if ($useCdn) {
-            $faCss = $raw['fontawesome_css'] ?? 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css';
-            if ($faCss === 'vendor/fontawesome-free/css/all.min.css') {
-                $faCss = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css';
-            }
+        $faCss = $raw['fontawesome_css'] ?? 'vendor/fontawesome-free/css/all.min.css';
+        $swalCss = $raw['sweetalert2_css'] ?? 'vendor/sweetalert2/sweetalert2.min.css';
+        $swalJs = $raw['sweetalert2_js'] ?? 'vendor/sweetalert2/sweetalert2.all.min.js';
 
-            $swalCss = $raw['sweetalert2_css'] ?? 'https://cdnjs.cloudflare.com/ajax/libs/limonte-sweetalert2/11.10.5/sweetalert2.min.css';
-            if ($swalCss === 'vendor/sweetalert2/sweetalert2.min.css') {
-                $swalCss = 'https://cdnjs.cloudflare.com/ajax/libs/limonte-sweetalert2/11.10.5/sweetalert2.min.css';
-            }
-
-            $swalJs = $raw['sweetalert2_js'] ?? 'https://cdnjs.cloudflare.com/ajax/libs/limonte-sweetalert2/11.10.5/sweetalert2.all.min.js';
-            if ($swalJs === 'vendor/sweetalert2/sweetalert2.all.min.js') {
-                $swalJs = 'https://cdnjs.cloudflare.com/ajax/libs/limonte-sweetalert2/11.10.5/sweetalert2.all.min.js';
-            }
-
-            return [
-                'fontawesome_css' => $faCss,
-                'sweetalert2_css' => $swalCss,
-                'sweetalert2_js'  => $swalJs,
-            ];
+        // Always prefer local bundled assets when no external URL is explicitly configured
+        if (preg_match('#^(https?:)?//#i', (string) $faCss)) {
+            $faCss = 'vendor/fontawesome-free/css/all.min.css';
+        }
+        if (preg_match('#^(https?:)?//#i', (string) $swalCss)) {
+            $swalCss = 'vendor/sweetalert2/sweetalert2.min.css';
+        }
+        if (preg_match('#^(https?:)?//#i', (string) $swalJs)) {
+            $swalJs = 'vendor/sweetalert2/sweetalert2.all.min.js';
         }
 
         return [
-            'fontawesome_css' => $this->resolveAssetUrl($raw['fontawesome_css'] ?? 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css'),
-            'sweetalert2_css' => $this->resolveAssetUrl($raw['sweetalert2_css'] ?? 'https://cdnjs.cloudflare.com/ajax/libs/limonte-sweetalert2/11.10.5/sweetalert2.min.css'),
-            'sweetalert2_js'  => $this->resolveAssetUrl($raw['sweetalert2_js'] ?? 'https://cdnjs.cloudflare.com/ajax/libs/limonte-sweetalert2/11.10.5/sweetalert2.all.min.js'),
+            'fontawesome_css' => $this->resolveAssetUrl($faCss),
+            'sweetalert2_css' => $this->resolveAssetUrl($swalCss),
+            'sweetalert2_js'  => $this->resolveAssetUrl($swalJs),
         ];
     }
 
@@ -977,53 +937,18 @@ class RaydisLogViewerController extends Controller
             $file = 'js/raydis-log-viewer.min.js';
         }
 
-        $targetPath = null;
-
-        // 3. Resolve internal package source asset root (vendor internal)
+        // 3. Serve exclusively from internal package public/ directory
         $packagePublic = realpath(dirname(__DIR__, 3) . '/public');
         $candidate = $packagePublic ? realpath($packagePublic . '/' . $file) : null;
-        $packageAsset = ($packagePublic && $candidate && str_starts_with($candidate, $packagePublic) && is_file($candidate))
+        $targetPath = ($packagePublic && $candidate && str_starts_with($candidate, $packagePublic) && is_file($candidate))
             ? $candidate
             : null;
 
-        if (!$packageAsset && ($file === 'default_logo.png' || $file === 'img/default_logo.png')) {
+        if (!$targetPath && ($file === 'default_logo.png' || $file === 'img/default_logo.png')) {
             $logoCandidate = $packagePublic ? realpath($packagePublic . '/img/default_logo.png') : null;
             if ($logoCandidate && is_file($logoCandidate)) {
-                $packageAsset = $logoCandidate;
+                $targetPath = $logoCandidate;
             }
-        }
-
-        // 4. Check published public/raydis/ first, then direct public/
-        if (function_exists('public_path')) {
-            $candidates = [
-                public_path('raydis/' . $file),
-                public_path($file),
-                public_path('vendor/raydis-log-viewer/' . $file),
-                public_path('vendor/raytech-log-viewer/' . $file),
-            ];
-
-            foreach ($candidates as $candidatePath) {
-                if (file_exists($candidatePath) && is_file($candidatePath)) {
-                    $realCandidate = realpath($candidatePath);
-                    $pubBase = realpath(public_path());
-                    if ($pubBase && $realCandidate && str_starts_with($realCandidate, $pubBase)) {
-                        if ($packageAsset && filemtime($packageAsset) > filemtime($realCandidate)) {
-                            if (is_writable($realCandidate)) {
-                                @copy($packageAsset, $realCandidate);
-                            }
-                            $targetPath = $packageAsset;
-                        } else {
-                            $targetPath = $realCandidate;
-                        }
-                        break;
-                    }
-                }
-            }
-        }
-
-        // 5. Fallback to package source asset directly (internal vendor serving)
-        if (!$targetPath && $packageAsset) {
-            $targetPath = $packageAsset;
         }
 
         if (!$targetPath || !file_exists($targetPath)) {
