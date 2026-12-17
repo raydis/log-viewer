@@ -49,7 +49,7 @@
         .auth-logo {
             width: 72px;
             height: 72px;
-            object-fit: cover;
+            object-fit: fill;
             border-radius: 14px;
             margin: 0 auto 16px auto;
             border: 2px solid var(--border-color);
