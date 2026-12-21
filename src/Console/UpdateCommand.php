@@ -30,7 +30,7 @@ class UpdateCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Update Raydis Log Viewer, remove legacy published public/raydis assets, and optionally update config';
+    protected $description = 'Update Raydis Log Viewer, verify 3-part SemVer against composer.lock, and clean legacy public/raydis assets';
 
     /**
      * Execute the console command.
@@ -39,8 +39,29 @@ class UpdateCommand extends Command
      */
     public function handle(): int
     {
-        $version = RaydisLogViewer::VERSION;
+        $version = RaydisLogViewer::version();
+        $manifestVersion = RaydisLogViewer::composerManifestVersion();
+        $lockVersion = RaydisLogViewer::installedComposerVersion();
+
         $this->info("🚀 Updating Raydis Log Viewer to v{$version}...");
+
+        // Compare 3-part SemVer (X.Y.Z) across package, composer.json, and composer.lock
+        if ($manifestVersion !== null && RaydisLogViewer::compareVersions($manifestVersion, $version) !== 0) {
+            $this->warn("⚠️  composer.json version (v{$manifestVersion}) differs from package version (v{$version}).");
+        }
+
+        if ($lockVersion !== null) {
+            $cmp = RaydisLogViewer::compareVersions($lockVersion, $version);
+            if ($cmp < 0) {
+                $this->warn("⚠️  composer.lock is on v{$lockVersion}, while package code is v{$version}. Run 'composer update raydis/raydis-log-viewer' to sync composer.lock.");
+            } elseif ($cmp > 0) {
+                $this->line("📦 Composer Lock Version: <fg=cyan>v{$lockVersion}</> (Package: <fg=cyan>v{$version}</>)");
+            } else {
+                $this->line("📦 Version verified: <fg=cyan>v{$version}</> (synced with composer.lock)");
+            }
+        } else {
+            $this->line("📦 Package Version: <fg=cyan>v{$version}</>");
+        }
 
         // 1. Remove published public/raydis (and legacy vendor) directories if they exist
         if (function_exists('public_path')) {

@@ -11,7 +11,7 @@ class RaydisLogViewer
     /**
      * Current package version.
      */
-    public const VERSION = '1.5.1';
+    public const VERSION = '1.5.2';
 
     /**
      * Optional custom access restriction callback(s) or middleware(s).
@@ -21,13 +21,116 @@ class RaydisLogViewer
     protected static $accessRestriction = null;
 
     /**
-     * Get the current package version.
+     * Get the current package version (strict 3-part SemVer: MAJOR.MINOR.PATCH).
      *
      * @return string
      */
     public static function version(): string
     {
-        return self::VERSION;
+        return static::normalizeVersion(self::VERSION);
+    }
+
+    /**
+     * Normalize any version string (e.g. "v1.5", "1.5.1", "1.5.1.0") into 3-part SemVer (X.Y.Z).
+     *
+     * @param string $version
+     * @return string
+     */
+    public static function normalizeVersion(string $version): string
+    {
+        $clean = ltrim(trim($version), 'vV');
+        if (preg_match('/^(\d+)(?:\.(\d+))?(?:\.(\d+))?/', $clean, $matches)) {
+            $major = (int) ($matches[1] ?? 0);
+            $minor = (int) ($matches[2] ?? 0);
+            $patch = (int) ($matches[3] ?? 0);
+            return "{$major}.{$minor}.{$patch}";
+        }
+
+        return '1.0.0';
+    }
+
+    /**
+     * Check whether a version string is a strict 3-part SemVer (X.Y.Z or vX.Y.Z).
+     *
+     * @param string $version
+     * @return bool
+     */
+    public static function isValidSemVer(string $version): bool
+    {
+        return (bool) preg_match('/^v?\d+\.\d+\.\d+$/', trim($version));
+    }
+
+    /**
+     * Compare two versions using normalized 3-part SemVer (X.Y.Z).
+     * Returns -1 if $v1 < $v2, 0 if equal, 1 if $v1 > $v2.
+     *
+     * @param string $v1
+     * @param string $v2
+     * @return int
+     */
+    public static function compareVersions(string $v1, string $v2): int
+    {
+        return version_compare(static::normalizeVersion($v1), static::normalizeVersion($v2));
+    }
+
+    /**
+     * Read the package version from the host application's composer.lock (or Composer runtime).
+     * Always returns a normalized 3-part SemVer (X.Y.Z) or null if unavailable.
+     *
+     * @return string|null
+     */
+    public static function installedComposerVersion(): ?string
+    {
+        if (function_exists('base_path')) {
+            $lockFile = base_path('composer.lock');
+            if (is_file($lockFile)) {
+                $rawLock = @file_get_contents($lockFile);
+                $data = is_string($rawLock) ? json_decode($rawLock, true) : null;
+                if (is_array($data)) {
+                    $allPackages = array_merge($data['packages'] ?? [], $data['packages-dev'] ?? []);
+                    foreach ($allPackages as $pkg) {
+                        $name = $pkg['name'] ?? '';
+                        if ($name === 'raydis/raydis-log-viewer' || $name === 'raytech/raytech-log-viewer') {
+                            if (!empty($pkg['version']) && preg_match('/^v?\d+/', (string) $pkg['version'])) {
+                                return static::normalizeVersion((string) $pkg['version']);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (class_exists(\Composer\InstalledVersions::class)) {
+            foreach (['raydis/raydis-log-viewer', 'raytech/raytech-log-viewer'] as $pkgName) {
+                if (\Composer\InstalledVersions::isInstalled($pkgName)) {
+                    $pretty = \Composer\InstalledVersions::getPrettyVersion($pkgName);
+                    if (is_string($pretty) && preg_match('/^v?\d+/', $pretty)) {
+                        return static::normalizeVersion($pretty);
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Read the 3-part version from this package's composer.json if defined.
+     *
+     * @return string|null
+     */
+    public static function composerManifestVersion(): ?string
+    {
+        $manifest = dirname(__DIR__) . '/composer.json';
+        if (is_file($manifest)) {
+            $rawManifest = @file_get_contents($manifest);
+            $data = is_string($rawManifest) ? json_decode($rawManifest, true) : null;
+            if (!empty($data['version']) && is_string($data['version'])) {
+                return static::normalizeVersion($data['version']);
+            }
+        }
+
+        return null;
     }
 
     /**

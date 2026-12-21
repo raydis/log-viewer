@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/raydis/log-viewer"><img src="https://img.shields.io/badge/version-1.5.1-brightgreen.svg" alt="Version"></a>
+  <a href="https://github.com/raydis/log-viewer"><img src="https://img.shields.io/badge/version-1.5.2-brightgreen.svg" alt="Version"></a>
   <a href="https://packagist.org/packages/raydis/raydis-log-viewer"><img src="https://img.shields.io/badge/packagist-raydis%2Fraydis--log--viewer-orange.svg" alt="Packagist"></a>
   <a href="https://php.net"><img src="https://img.shields.io/badge/php-%3E%3D8.0-8892BF.svg" alt="PHP Version"></a>
   <a href="https://laravel.com"><img src="https://img.shields.io/badge/laravel-%3E%3D8.0-FF2D20.svg" alt="Laravel"></a>
@@ -54,8 +54,12 @@
   - [Sensitive File Protection](#sensitive-file-protection)
 - [Global Secret Hotkey (Open from Anywhere)](#-global-secret-hotkey-open-from-anywhere)
 - [Artisan Commands Reference](#-artisan-commands-reference)
+  - [1. Installation](#1-installation)
+  - [2. Upgrading](#2--upgrading)
+  - [3. Log Cleaning & Age Purging](#3-log-cleaning--age-purging)
+  - [4. Password Hash Generator](#4-password-hash-generator)
+  - [5. Uninstalling](#5-uninstalling)
 - [Keyboard Shortcuts Cheat Sheet](#-keyboard-shortcuts-cheat-sheet)
-- [Upgrading](#-upgrading)
 - [FAQ & Troubleshooting](#-faq--troubleshooting)
 - [License](#-license)
 
@@ -561,16 +565,21 @@ php artisan raydis-log-viewer:install --force
 
 ---
 
-### 2. Updating & Cleaning Legacy Assets
+### 2. 🔄 Upgrading
+
+When upgrading the package to a new version:
 
 ```bash
-# Remove any legacy published public/raydis assets and clear view cache
+# 1. Update package via Composer
+composer update raydis/raydis-log-viewer
+
+# 2. Clean any legacy published public/raydis assets and refresh view cache
 php artisan raydis-log-viewer:update
 
-# Update published config/raydis-log-viewer.php with latest defaults
+# 3. (Optional) Overwrite config/raydis-log-viewer.php with latest defaults
 php artisan raydis-log-viewer:update --config
 
-# Clean legacy assets and update configuration simultaneously
+# (Optional) Clean legacy assets and update configuration simultaneously
 php artisan raydis-log-viewer:update --all
 ```
 
@@ -646,23 +655,6 @@ composer remove raydis/raydis-log-viewer
 | <kbd>/</kbd> or <kbd>Ctrl</kbd> + <kbd>F</kbd> | Focus the real-time search input bar |
 | <kbd>Esc</kbd> | Clear search input or deselect active log record |
 | <kbd>Ctrl</kbd> + <kbd>B</kbd> | Expand or collapse the sidebar |
-
----
-
-## 🔄 Upgrading
-
-When upgrading the package to a new version:
-
-```bash
-# 1. Update package via Composer
-composer update raydis/raydis-log-viewer
-
-# 2. Clean any legacy published assets and refresh view cache
-php artisan raydis-log-viewer:update
-
-# 3. (Optional) Check config for newly added keys
-php artisan raydis-log-viewer:update --config
-```
 
 ---
 

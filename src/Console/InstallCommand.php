@@ -4,6 +4,7 @@ namespace Raydis\LogViewer\Console;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use Raydis\LogViewer\RaydisLogViewer;
 
 class InstallCommand extends Command
 {
@@ -35,7 +36,10 @@ class InstallCommand extends Command
      */
     public function handle(): int
     {
-        $this->info('🚀 Installing Raydis Log Viewer Plugin...');
+        $version = RaydisLogViewer::version();
+        $composerVersion = RaydisLogViewer::installedComposerVersion();
+
+        $this->info("🚀 Installing Raydis Log Viewer Plugin (v{$version})...");
 
         $params = ['--tag' => 'raydis-log-viewer-config'];
         if ($this->option('force')) {
@@ -61,7 +65,10 @@ class InstallCommand extends Command
         $url = url($prefix);
 
         $this->newLine();
-        $this->info('✅ Raydis Log Viewer installed successfully!');
+        $this->info("✅ Raydis Log Viewer v{$version} installed successfully!");
+        if ($composerVersion !== null) {
+            $this->line("📦 Composer Lock Version: <fg=cyan>v{$composerVersion}</>");
+        }
         $this->line("📍 Access URL: <fg=cyan>{$url}</>");
         $this->line('⚙️  Config File: <fg=yellow>config/raydis-log-viewer.php</>');
         $this->line('🎨 Assets: <fg=cyan>Served internally by plugin (no public/ files published)</>');
