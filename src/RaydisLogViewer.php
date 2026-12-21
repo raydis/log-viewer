@@ -11,7 +11,7 @@ class RaydisLogViewer
     /** 
      * Current package version.
      */
-    public const VERSION = '1.5.2';
+    public const VERSION = '1.5.3'; 
 
     /**
      * Optional custom access restriction callback(s) or middleware(s).

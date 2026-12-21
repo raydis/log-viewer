@@ -5,6 +5,7 @@ namespace Raydis\LogViewer\Console;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Raydis\LogViewer\RaydisLogViewer;
+use Raydis\LogViewer\Services\AssetCompiler;
 
 class UpdateCommand extends Command
 {
@@ -84,6 +85,13 @@ class UpdateCommand extends Command
         }
 
         $this->line('✅ Plugin assets are served internally (no public/ files needed).');
+
+        // 1b. If unminified dev sources exist locally, recompile encrypted .min.js and .min.css
+        $packageBase = dirname(__DIR__, 2);
+        if (is_file($packageBase . '/public/js/raydis-log-viewer.js') || is_file($packageBase . '/public/css/raydis-log-viewer.css')) {
+            AssetCompiler::compile($packageBase);
+            $this->line('🔒 Recompiled encrypted production assets (.min.css / .min.js).');
+        }
 
         // 2. Update Configuration if requested
         if ($this->option('config') || $this->option('all')) {

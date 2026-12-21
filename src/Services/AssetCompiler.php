@@ -5,7 +5,7 @@ namespace Raydis\LogViewer\Services;
 class AssetCompiler
 {
     /**
-     * Compile both CSS and JS source assets into minified production files.
+     * Compile both CSS and JS source assets into minified/obfuscated production files.
      *
      * @param string|null $basePath
      * @return array
@@ -35,14 +35,14 @@ class AssetCompiler
 
         if (file_exists($jsSrc)) {
             $rawJs = file_get_contents($jsSrc);
-            $minJs = static::obfuscateJs($rawJs);
-            file_put_contents($jsDst, $minJs);
+            $obfJs = static::obfuscateJs($rawJs);
+            file_put_contents($jsDst, $obfJs);
             $results['js'] = [
                 'src' => $jsSrc,
                 'dst' => $jsDst,
                 'orig_size' => strlen($rawJs),
-                'min_size' => strlen($minJs),
-                'reduction' => round((1 - (strlen($minJs) / strlen($rawJs))) * 100, 2) . '%',
+                'min_size' => strlen($obfJs),
+                'reduction' => round((1 - (strlen($obfJs) / strlen($rawJs))) * 100, 2) . '%',
             ];
         }
 
@@ -83,26 +83,42 @@ class AssetCompiler
     }
 
     /**
-     * Produce CSP-safe minified JavaScript without eval() or new Function().
-     * Compatible with strict Content-Security-Policy (script-src 'self') without 'unsafe-eval'.
+     * Obfuscate JavaScript with CSP-safe XOR string-table encryption and single-line compaction.
+     * Uses ZERO eval() and ZERO new Function(), so it works under strict Content-Security-Policy
+     * (script-src 'self' without 'unsafe-eval') while hiding all URLs, keys, and string literals.
      *
      * @param string $code
      * @return string
      */
     public static function obfuscateJs(string $code): string
     {
-        return static::safeMinifyJs($code);
-    }
+        $hash = dechex(crc32($code));
+        $keySeed = 'Raydis_LV_' . $hash . '_2026';
+        $keyLen = strlen($keySeed);
 
-    /**
-     * Safely minify JavaScript using a stateful lexer so comments inside
-     * strings, template literals, and regex literals are never corrupted.
-     *
-     * @param string $code
-     * @return string
-     */
-    protected static function safeMinifyJs(string $code): string
-    {
+        $varTable  = '_0x' . substr(md5($keySeed . '_t'), 0, 5);
+        $varKey    = '_0x' . substr(md5($keySeed . '_k'), 0, 5);
+        $varCache  = '_0x' . substr(md5($keySeed . '_c'), 0, 5);
+        $varDecode = '_0x' . substr(md5($keySeed . '_d'), 0, 5);
+
+        $strings = [];
+        $stringIndex = [];
+
+        $registerString = function (string $decoded) use (&$strings, &$stringIndex, $keySeed, $keyLen): int {
+            if (isset($stringIndex[$decoded])) {
+                return $stringIndex[$decoded];
+            }
+            $idx = count($strings);
+            $hex = '';
+            $sLen = strlen($decoded);
+            for ($j = 0; $j < $sLen; $j++) {
+                $hex .= str_pad(dechex(ord($decoded[$j]) ^ ord($keySeed[$j % $keyLen])), 2, '0', STR_PAD_LEFT);
+            }
+            $strings[] = $hex;
+            $stringIndex[$decoded] = $idx;
+            return $idx;
+        };
+
         $len = strlen($code);
         $out = '';
         $i = 0;
@@ -112,28 +128,49 @@ class AssetCompiler
             $ch = $code[$i];
             $next = ($i + 1 < $len) ? $code[$i + 1] : '';
 
-            // 1. Single-quoted or double-quoted string literal
+            // 1. Single-quoted or double-quoted string literal -> XOR-encrypted string table lookup
             if ($ch === '\'' || $ch === '"') {
                 $quote = $ch;
-                $out .= $ch;
+                $rawLiteral = $ch;
                 $i++;
                 while ($i < $len) {
                     $c = $code[$i];
-                    $out .= $c;
+                    $rawLiteral .= $c;
                     if ($c === '\\' && $i + 1 < $len) {
                         $i++;
-                        $out .= $code[$i];
+                        $rawLiteral .= $code[$i];
                     } elseif ($c === $quote) {
                         $i++;
                         break;
                     }
                     $i++;
                 }
-                $lastNonSpace = $quote;
+
+                $decoded = static::decodeJsStringLiteral($rawLiteral);
+                if ($decoded !== null && $decoded !== '' && $decoded !== 'use strict') {
+                    // Look ahead for ':' (object property key vs switch case)
+                    $look = $i;
+                    while ($look < $len && ($code[$look] === ' ' || $code[$look] === "\t" || $code[$look] === "\r" || $code[$look] === "\n")) {
+                        $look++;
+                    }
+                    $nextNonSpace = ($look < $len) ? $code[$look] : '';
+                    $isCaseLabel = (bool) preg_match('/\bcase$/', rtrim($out));
+
+                    $idx = $registerString($decoded);
+                    if ($nextNonSpace === ':' && !$isCaseLabel && ($lastNonSpace === '{' || $lastNonSpace === ',')) {
+                        $out .= "[{$varDecode}({$idx})]";
+                    } else {
+                        $out .= "{$varDecode}({$idx})";
+                    }
+                    $lastNonSpace = ')';
+                } else {
+                    $out .= $rawLiteral;
+                    $lastNonSpace = $quote;
+                }
                 continue;
             }
 
-            // 2. Template literal (`...`)
+            // 2. Template literal (`...`) - keep intact
             if ($ch === '`') {
                 $out .= $ch;
                 $i++;
@@ -172,7 +209,7 @@ class AssetCompiler
                 continue;
             }
 
-            // 5. Regex literal (/.../flags) when '/' follows an operator/delimiter
+            // 5. Regex literal (/.../flags)
             if ($ch === '/' && static::isRegexStart($lastNonSpace, $out)) {
                 $out .= $ch;
                 $i++;
@@ -207,17 +244,100 @@ class AssetCompiler
             $i++;
         }
 
-        // Trim each line and drop blank lines (preserves newlines for ASI safety)
+        // Collapse whitespace & newlines safely while preserving ASI boundaries
         $lines = explode("\n", str_replace("\r\n", "\n", $out));
-        $clean = [];
+        $compact = '';
         foreach ($lines as $line) {
             $t = trim($line);
-            if ($t !== '') {
-                $clean[] = $t;
+            if ($t === '') {
+                continue;
+            }
+            if ($compact === '') {
+                $compact = $t;
+                continue;
+            }
+            $prevChar = substr($compact, -1);
+            if ($prevChar === ';' || $prevChar === '{' || $prevChar === ',') {
+                $compact .= $t;
+            } else {
+                $compact .= "\n" . $t;
             }
         }
 
-        return implode("\n", $clean);
+        // Hex-scramble the XOR key so it is never exposed in plaintext
+        $keyHexParts = [];
+        for ($k = 0; $k < $keyLen; $k++) {
+            $keyHexParts[] = '\\x' . str_pad(dechex(ord($keySeed[$k])), 2, '0', STR_PAD_LEFT);
+        }
+        $encodedKey = '"' . implode('', $keyHexParts) . '"';
+        $tableLiteral = "['" . implode("','", $strings) . "']";
+
+        // CSP-safe decoder wrapper (NO eval, NO new Function)
+        return "(function(){'use strict';var {$varKey}={$encodedKey},{$varTable}={$tableLiteral},{$varCache}={};function {$varDecode}(_0xi){if({$varCache}[_0xi]!==undefined)return {$varCache}[_0xi];var _0xh={$varTable}[_0xi],_0xs='',_0xl={$varKey}.length,_0xBytes=[];for(var _0xj=0;_0xj<_0xh.length;_0xj+=2){_0xBytes.push(parseInt(_0xh.substr(_0xj,2),16)^{$varKey}.charCodeAt((_0xj/2)%_0xl));}_0xs=typeof TextDecoder!=='undefined'?new TextDecoder().decode(new Uint8Array(_0xBytes)):String.fromCharCode.apply(null,_0xBytes);{$varCache}[_0xi]=_0xs;return _0xs;}{$compact}})();";
+    }
+
+    /**
+     * Decode a JS single/double-quoted string literal into raw UTF-8 bytes.
+     * Returns null if the literal contains unsupported escapes.
+     *
+     * @param string $literal
+     * @return string|null
+     */
+    protected static function decodeJsStringLiteral(string $literal): ?string
+    {
+        $inner = substr($literal, 1, -1);
+        $len = strlen($inner);
+        $res = '';
+        $i = 0;
+
+        while ($i < $len) {
+            $c = $inner[$i];
+            if ($c !== '\\') {
+                $res .= $c;
+                $i++;
+                continue;
+            }
+            if ($i + 1 >= $len) {
+                return null;
+            }
+            $next = $inner[$i + 1];
+            switch ($next) {
+                case '\\': $res .= '\\'; $i += 2; break;
+                case '\'': $res .= '\''; $i += 2; break;
+                case '"':  $res .= '"';  $i += 2; break;
+                case 'n':  $res .= "\n"; $i += 2; break;
+                case 'r':  $res .= "\r"; $i += 2; break;
+                case 't':  $res .= "\t"; $i += 2; break;
+                case '0':  $res .= "\0"; $i += 2; break;
+                case 'x':
+                    if ($i + 3 < $len && ctype_xdigit(substr($inner, $i + 2, 2))) {
+                        $res .= chr((int) hexdec(substr($inner, $i + 2, 2)));
+                        $i += 4;
+                    } else {
+                        return null;
+                    }
+                    break;
+                case 'u':
+                    if ($i + 5 < $len && ctype_xdigit(substr($inner, $i + 2, 4))) {
+                        $codepoint = (int) hexdec(substr($inner, $i + 2, 4));
+                        $utf8 = mb_chr($codepoint, 'UTF-8');
+                        if ($utf8 === false) {
+                            return null;
+                        }
+                        $res .= $utf8;
+                        $i += 6;
+                    } else {
+                        return null;
+                    }
+                    break;
+                default:
+                    $res .= $next;
+                    $i += 2;
+                    break;
+            }
+        }
+
+        return $res;
     }
 
     /**
@@ -237,7 +357,6 @@ class AssetCompiler
             return true;
         }
 
-        // Keywords like return, throw, case, typeof, in, of, delete, void, else
         $trimmed = rtrim($out);
         if (preg_match('/\b(return|throw|case|typeof|instanceof|in|of|delete|void|else|new)$/', $trimmed)) {
             return true;
