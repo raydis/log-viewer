@@ -8,7 +8,7 @@ use Raydis\LogViewer\Services\LogParser;
 
 class RaydisLogViewer
 {
-    /**
+    /** 
      * Current package version.
      */
     public const VERSION = '1.5.2';
