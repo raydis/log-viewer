@@ -1,6 +1,6 @@
 {
     "name": "raydis/raydis-log-viewer",
-    "version": "1.5.1",
+    "version": "1.5.2",
     "description": "Ready-to-use modern log viewer plugin for all Laravel and server logs with theme customization, live AJAX refresh, instant search, and zero database setup.",
     "homepage": "https://github.com/raydis/log-viewer",
     "support": {
